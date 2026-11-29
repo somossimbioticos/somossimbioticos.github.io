@@ -460,6 +460,119 @@ async function bajarRuta(ruta, nombre) {
   } catch (e) { alert("No se pudo descargar: " + e.message); }
 }
 
+/* ───────── 👁️ Visor de archivos: se ven aquí mismo, sin descargarlos ───────── */
+const EXT_TEXTO = /\.(txt|md|markdown|csv|tsv|json|xml|html?|css|js|mjs|ts|py|java|c|cpp|h|cs|go|rs|php|rb|sql|ya?ml|log|ini|toml|sh|tex|srt|vtt)$/i;
+function tipoVista(mime = "", nombre = "") {
+  if (mime.startsWith("image/")) return "imagen";
+  if (mime.startsWith("video/")) return "video";
+  if (mime.startsWith("audio/")) return "audio";
+  if (mime === "application/pdf" || /\.pdf$/i.test(nombre)) return "pdf";
+  if (/wordprocessingml/.test(mime) || /\.docx$/i.test(nombre)) return "docx";
+  if (mime.startsWith("text/") || /json|xml|csv|javascript|python|yaml|markdown|x-sh|sql/.test(mime) || EXT_TEXTO.test(nombre)) return "texto";
+  return null;
+}
+const PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/";
+let pdfjsListo = null, mammothListo = null, visorTurno = 0;
+function cargarPdfjs() {
+  return pdfjsListo ||= (async () => {
+    const lib = await import(PDFJS + "pdf.min.mjs");
+    // El worker se crea desde un blob (el navegador no permite workers de otro dominio)
+    const codigo = await (await fetch(PDFJS + "pdf.worker.min.mjs")).blob();
+    lib.GlobalWorkerOptions.workerPort = new Worker(URL.createObjectURL(new Blob([codigo], { type: "text/javascript" })), { type: "module" });
+    return lib;
+  })().catch((e) => { pdfjsListo = null; throw e; });
+}
+function cargarMammoth() {
+  return mammothListo ||= new Promise((ok, mal) => {
+    const sc = el("script", { src: "https://cdn.jsdelivr.net/npm/mammoth@1.11.0/mammoth.browser.min.js" });
+    sc.onload = () => ok(window.mammoth); sc.onerror = () => { mammothListo = null; mal(new Error("No se pudo cargar el visor de Word")); };
+    document.head.append(sc);
+  });
+}
+function filasCsv(texto, sep) {
+  const filas = []; let fila = [], campo = "", comillas = false;
+  for (let i = 0; i < texto.length && filas.length < 1000; i++) {
+    const ch = texto[i];
+    if (comillas) { if (ch === '"') { if (texto[i + 1] === '"') { campo += '"'; i++; } else comillas = false; } else campo += ch; }
+    else if (ch === '"') comillas = true;
+    else if (ch === sep) { fila.push(campo); campo = ""; }
+    else if (ch === "\n") { fila.push(campo.replace(/\r$/, "")); filas.push(fila); fila = []; campo = ""; }
+    else campo += ch;
+  }
+  if (campo || fila.length) { fila.push(campo); filas.push(fila); }
+  return filas;
+}
+async function pintarPdf(cuerpo, url, turno) {
+  const [lib, datos] = await Promise.all([cargarPdfjs(), fetch(url).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.arrayBuffer(); })]);
+  const doc = await lib.getDocument({ data: new Uint8Array(datos), isEvalSupported: false, enableXfa: false }).promise;
+  cuerpo.textContent = "";
+  const total = Math.min(doc.numPages, 80);
+  const ancho = Math.min(cuerpo.clientWidth - 24, 900);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // Cada página se dibuja cuando se acerca a la pantalla (ahorra memoria en celulares)
+  const obs = new IntersectionObserver((entradas) => entradas.forEach(async (en) => {
+    if (!en.isIntersecting || en.target.dataset.hecha) return;
+    en.target.dataset.hecha = "1"; obs.unobserve(en.target);
+    const pag = await doc.getPage(Number(en.target.dataset.n));
+    const base = pag.getViewport({ scale: 1 });
+    const vp = pag.getViewport({ scale: (ancho / base.width) * dpr });
+    const cv = el("canvas", { width: Math.floor(vp.width), height: Math.floor(vp.height) });
+    if (turno !== visorTurno) return;
+    en.target.replaceChildren(cv); en.target.style.aspectRatio = "";
+    await pag.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+  }), { root: cuerpo, rootMargin: "600px 0px" });
+  const p1 = (await doc.getPage(1)).getViewport({ scale: 1 });
+  for (let n = 1; n <= total; n++) {
+    const caja = el("div", { class: "vs-pag", "data-n": n, "aria-label": `Página ${n} de ${doc.numPages}` });
+    caja.style.aspectRatio = `${p1.width} / ${p1.height}`;
+    cuerpo.append(caja); obs.observe(caja);
+  }
+  if (doc.numPages > total) cuerpo.append(el("p", { class: "vs-msg" }, `Se muestran ${total} de ${doc.numPages} páginas. Descárgalo para verlo completo.`));
+  $("dlg-visor").addEventListener("close", () => { obs.disconnect(); doc.destroy(); }, { once: true });
+}
+async function verArchivo({ nombre, mime = "", bytes = 0, url, obtenerUrl, bajar }) {
+  const tipo = tipoVista(mime, nombre);
+  const dlg = $("dlg-visor"), cuerpo = $("vs-cuerpo"), turno = ++visorTurno;
+  $("vs-titulo").textContent = nombre || "Archivo";
+  $("vs-bajar").onclick = bajar || null; $("vs-bajar").hidden = !bajar;
+  cuerpo.replaceChildren(el("p", { class: "vs-msg" }, "Abriendo…"));
+  if (!dlg.open) dlg.showModal();
+  const limite = { pdf: 60e6, docx: 25e6, texto: 4e6 }[tipo];
+  try {
+    if (!tipo) throw new Error("Este tipo de archivo no se puede ver aquí. Usa «Descargar».");
+    if (limite && bytes > limite) throw new Error(`El archivo es muy grande para verlo aquí (${tam(bytes)}). Usa «Descargar».`);
+    url = url || await obtenerUrl();
+    if (!url) throw new Error("El archivo ya no está disponible.");
+    if (turno !== visorTurno) return;
+    if (tipo === "imagen") cuerpo.replaceChildren(el("img", { src: url, alt: nombre }));
+    else if (tipo === "video") cuerpo.replaceChildren(el("video", { src: url, controls: true, playsinline: true, autoplay: true }));
+    else if (tipo === "audio") cuerpo.replaceChildren(el("audio", { src: url, controls: true, autoplay: true }));
+    else if (tipo === "pdf") await pintarPdf(cuerpo, url, turno);
+    else if (tipo === "docx") {
+      const [mammoth, datos] = await Promise.all([cargarMammoth(), fetch(url).then((r) => r.arrayBuffer())]);
+      const { value } = await mammoth.convertToHtml({ arrayBuffer: datos });
+      const doc = el("div", { class: "vs-doc" });
+      doc.innerHTML = DOMPurify.sanitize(value, { FORBID_TAGS: ["style", "form", "input", "iframe"] });
+      doc.querySelectorAll("a[href]").forEach((a) => { a.target = "_blank"; a.rel = "noopener noreferrer"; });
+      if (turno === visorTurno) cuerpo.replaceChildren(doc);
+    } else {
+      const texto = await (await fetch(url)).text();
+      if (turno !== visorTurno) return;
+      if (/\.(md|markdown)$/i.test(nombre) || /markdown/.test(mime)) { const d = el("div", { class: "vs-texto md" }); renderMd(d, texto); cuerpo.replaceChildren(d); }
+      else if (/\.(csv|tsv)$/i.test(nombre) || /csv|tab-separated/.test(mime)) {
+        const sep = /\.tsv$/i.test(nombre) || /tab-separated/.test(mime) ? "\t" : ((texto.split("\n")[0].match(/;/g) || []).length > (texto.split("\n")[0].match(/,/g) || []).length ? ";" : ",");
+        const [cab = [], ...resto] = filasCsv(texto, sep);
+        cuerpo.replaceChildren(el("div", { class: "vs-tabla" }, el("table", {}, el("thead", {}, el("tr", {}, cab.map((t) => el("th", {}, t)))),
+          el("tbody", {}, resto.map((f) => el("tr", {}, f.map((t) => el("td", {}, t))))))));
+      } else cuerpo.replaceChildren(el("pre", { class: "vs-pre" }, texto));
+    }
+  } catch (e) {
+    if (turno === visorTurno) cuerpo.replaceChildren(el("p", { class: "vs-msg" }, (e && e.message) || "No se pudo abrir el archivo."));
+  }
+}
+$("vs-cerrar").onclick = () => $("dlg-visor").close();
+$("dlg-visor").addEventListener("close", () => { visorTurno++; $("vs-cuerpo").textContent = ""; });
+
 /* ───────── 📲 Avisos por Telegram (@SimbiAlertasBot) ───────── */
 const tg = { conectado: false, usuario: "" };
 async function cargarTelegram() {
@@ -591,7 +704,10 @@ function pintarNube() {
       else vista.append(el("audio", { src: url, controls: true, preload: "none" }));
     }
   });
-  for (const { a, vista } of tarjetas) if (!/^(image|video|audio)\//.test(a.mime)) vista.onclick = () => a.mime === MIME_TARJETAS ? abrirTarjetas(a.ruta, a.nombre) : abrirEnPestana(a);
+  for (const { a, vista } of tarjetas) if (!/^(image|video|audio)\//.test(a.mime)) vista.onclick = () => a.mime === MIME_TARJETAS ? abrirTarjetas(a.ruta, a.nombre)
+    : tipoVista(a.mime, a.nombre) ? verArchivo({ nombre: a.nombre, mime: a.mime, bytes: a.bytes, bajar: () => bajarNube(a),
+      obtenerUrl: async () => nube.urls.get(a.id) || (await apiNube("/nube/urls", { method: "POST", body: JSON.stringify({ ids: [a.id] }) }))[a.id] })
+    : abrirEnPestana(a);
 }
 $("nube-mas").onclick = () => { nube.mostrar += 60; pintarNube(); };
 $("nube-buscar").addEventListener("input", (e) => { nube.q = e.target.value; nube.mostrar = 60; pintarNube(); });
@@ -1012,8 +1128,14 @@ function tarjetaArchivo(a) {
     } else if (mime.startsWith("audio/")) {
       caja.append(el("div", { class: "archivo-aud" }, el("audio", { src: url, controls: true, preload: "metadata" })), acc);
     } else {
-      caja.append(el("div", { class: "tarjeta-arch" }, el("span", { class: "ico" }, iconoArch(mime)),
-        el("div", { class: "meta" }, el("b", {}, a.nombre), el("small", {}, tam(a.bytes || 0))), bajar("Descargar")));
+      const verla = tipoVista(mime, a.nombre) ? () => verArchivo({ nombre: a.nombre, mime, bytes: a.bytes, url, bajar: () => bajarRuta(a.ruta, a.nombre) }) : null;
+      const btnBajar = bajar("Descargar"); btnBajar.addEventListener("click", (e) => e.stopPropagation());
+      const tarjeta = el("div", { class: "tarjeta-arch" + (verla ? " se-ve" : ""), ...(verla ? { role: "button", tabindex: "0", title: "Ver aquí", onclick: verla,
+        onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); verla(); } } } : {}) },
+        el("span", { class: "ico" }, iconoArch(mime)),
+        el("div", { class: "meta" }, el("b", {}, a.nombre), el("small", {}, tam(a.bytes || 0) + (verla ? " · toca para ver" : ""))),
+        el("div", { class: "arch-btns" }, verla ? el("a", { href: "#", onclick: (e) => { e.preventDefault(); e.stopPropagation(); verla(); } }, "👁 Ver") : null, btnBajar));
+      caja.append(tarjeta);
     }
   });
   return caja;
