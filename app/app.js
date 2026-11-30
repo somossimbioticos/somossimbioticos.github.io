@@ -468,6 +468,9 @@ function tipoVista(mime = "", nombre = "") {
   if (mime.startsWith("audio/")) return "audio";
   if (mime === "application/pdf" || /\.pdf$/i.test(nombre)) return "pdf";
   if (/wordprocessingml/.test(mime) || /\.docx$/i.test(nombre)) return "docx";
+  if (/spreadsheetml|ms-excel|opendocument\.spreadsheet/.test(mime) || /\.(xlsx|xlsm|xls|ods)$/i.test(nombre)) return "hoja";
+  if (/presentationml/.test(mime) || /\.pptx$/i.test(nombre)) return "pptx";
+  if (mime === "text/html" || /\.html?$/i.test(nombre)) return "html";
   if (mime.startsWith("text/") || /json|xml|csv|javascript|python|yaml|markdown|x-sh|sql/.test(mime) || EXT_TEXTO.test(nombre)) return "texto";
   return null;
 }
@@ -530,21 +533,169 @@ async function pintarPdf(cuerpo, url, turno) {
   if (doc.numPages > total) cuerpo.append(el("p", { class: "vs-msg" }, `Se muestran ${total} de ${doc.numPages} páginas. Descárgalo para verlo completo.`));
   $("dlg-visor").addEventListener("close", () => { obs.disconnect(); doc.destroy(); }, { once: true });
 }
+function cargarScript(src, global) {
+  cargarScript.p ||= {};
+  return cargarScript.p[src] ||= new Promise((ok, mal) => {
+    const sc = el("script", { src });
+    sc.onload = () => ok(window[global]); sc.onerror = () => { delete cargarScript.p[src]; mal(new Error("No se pudo cargar el visor")); };
+    document.head.append(sc);
+  });
+}
+// 📊 Excel / hojas de cálculo (SheetJS 0.20.3, copiado en /app/vendor: la versión de npm tiene fallos conocidos)
+async function pintarHoja(cuerpo, datos, turno) {
+  const XLSX = await cargarScript("vendor/xlsx-0.20.3.full.min.js", "XLSX");
+  const libro = XLSX.read(new Uint8Array(datos), { type: "array", cellDates: true, dense: false });
+  if (turno !== visorTurno) return;
+  const tabla = el("div", { class: "vs-tabla vs-hoja" });
+  const pestañas = el("div", { class: "vs-pestanas", role: "tablist" });
+  const mostrar = (nombre, boton) => {
+    pestañas.querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b === boton)));
+    const hoja = libro.Sheets[nombre];
+    if (!hoja || !hoja["!ref"]) { tabla.replaceChildren(el("p", { class: "vs-msg" }, "Esta hoja está vacía.")); return; }
+    const r = XLSX.utils.decode_range(hoja["!ref"]); const filas = r.e.r - r.s.r + 1;
+    const corta = filas > 3000, ref = hoja["!ref"];
+    if (corta) { r.e.r = r.s.r + 2999; hoja["!ref"] = XLSX.utils.encode_range(r); }
+    const html = XLSX.utils.sheet_to_html(hoja, { header: "", footer: "", editable: false });
+    hoja["!ref"] = ref;
+    tabla.innerHTML = DOMPurify.sanitize(html, { FORBID_TAGS: ["style", "form", "input", "script"] });
+    if (corta) tabla.append(el("p", { class: "vs-msg" }, `Se muestran 3.000 de ${filas.toLocaleString("es-CO")} filas. Descárgalo para verlo completo.`));
+    tabla.scrollTop = 0; tabla.scrollLeft = 0;
+  };
+  libro.SheetNames.forEach((n, i) => pestañas.append(el("button", { type: "button", role: "tab", onclick: (e) => mostrar(n, e.currentTarget) }, n)));
+  cuerpo.replaceChildren(...(libro.SheetNames.length > 1 ? [pestañas] : []), tabla);
+  mostrar(libro.SheetNames[0], pestañas.querySelector("button"));
+}
+// 📽️ PowerPoint (.pptx): se dibuja cada diapositiva con sus textos, imágenes, formas y tablas en su posición
+async function pintarPptx(cuerpo, datos, turno, blobs) {
+  const JSZip = await cargarScript("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js", "JSZip");
+  const zip = await JSZip.loadAsync(datos);
+  const xml = async (ruta) => { const f = zip.file(ruta); return f ? new DOMParser().parseFromString(await f.async("string"), "application/xml") : null; };
+  const hijos = (n, tag) => n ? [...n.children].filter((c) => c.tagName === tag) : [];
+  const hijo = (n, tag) => hijos(n, tag)[0] || null;
+  const bajo = (n, tag) => n ? n.getElementsByTagName(tag)[0] || null : null;
+  const dir = (r) => r.slice(0, r.lastIndexOf("/") + 1);
+  const resolver = (base, destino) => { const partes = (dir(base) + destino).split("/"); const out = []; for (const p of partes) p === ".." ? out.pop() : p !== "." && out.push(p); return out.join("/"); };
+  const relsDe = async (ruta) => { const d = await xml(dir(ruta) + "_rels/" + ruta.slice(ruta.lastIndexOf("/") + 1) + ".rels"); const m = {};
+    for (const r of d ? [...d.getElementsByTagName("Relationship")] : []) m[r.getAttribute("Id")] = { destino: resolver(ruta, r.getAttribute("Target")), tipo: r.getAttribute("Type") || "" };
+    return m; };
+  const pres = await xml("ppt/presentation.xml");
+  if (!pres) throw new Error("El archivo no parece una presentación válida.");
+  const tam_ = bajo(pres, "p:sldSz"); const W = +(tam_?.getAttribute("cx") || 12192000), H = +(tam_?.getAttribute("cy") || 6858000);
+  const presRels = await relsDe("ppt/presentation.xml");
+  const rutas = [...pres.getElementsByTagName("p:sldId")].map((s) => presRels[s.getAttribute("r:id")]?.destino).filter(Boolean);
+  const color = (n) => { const c = n && (bajo(n, "a:srgbClr")); return c ? "#" + c.getAttribute("val") : null; };
+  const xfrmDe = (sp) => { const x = bajo(hijo(sp, "p:spPr") || hijo(sp, "p:grpSpPr") || sp, "a:xfrm") || bajo(sp, "p:xfrm");
+    const off = bajo(x, "a:off"), ext = bajo(x, "a:ext"); return off && ext ? { x: +off.getAttribute("x"), y: +off.getAttribute("y"), w: +ext.getAttribute("cx"), h: +ext.getAttribute("cy") } : null; };
+  const phDe = (sp) => { const ph = bajo(sp, "p:ph"); return ph ? { tipo: ph.getAttribute("type") || "body", idx: ph.getAttribute("idx") } : null; };
+  const pt = (v) => `${(v / (W / 12700)) * 100}cqw`;      // puntos → ancho relativo de la diapositiva
+  const posicion = (nodo, r) => Object.assign(nodo.style, { left: `${(r.x / W) * 100}%`, top: `${(r.y / H) * 100}%`, width: `${(r.w / W) * 100}%`, height: `${(r.h / H) * 100}%` });
+  const parrafos = (txBody, porDefecto) => {
+    const caja = el("div", { class: "vs-txt" });
+    const anc = bajo(txBody, "a:bodyPr")?.getAttribute("anchor"); if (anc === "ctr") caja.style.justifyContent = "center"; else if (anc === "b") caja.style.justifyContent = "flex-end";
+    for (const p of hijos(txBody, "a:p")) {
+      const pPr = hijo(p, "a:pPr"); const linea = el("p");
+      const algn = pPr?.getAttribute("algn"); if (algn) linea.style.textAlign = { ctr: "center", r: "right", just: "justify" }[algn] || "left";
+      const nivel = +(pPr?.getAttribute("lvl") || 0); if (nivel) linea.style.paddingLeft = `${nivel * 1.5}em`;
+      let tamano = porDefecto;
+      const corridas = [...p.children].filter((c) => c.tagName === "a:r" || c.tagName === "a:br" || c.tagName === "a:fld");
+      if (bajo(pPr, "a:buChar") && corridas.length) linea.append("• ");
+      for (const r of corridas) {
+        if (r.tagName === "a:br") { linea.append(el("br")); continue; }
+        const rPr = hijo(r, "a:rPr"); const s = el("span", {}, bajo(r, "a:t")?.textContent || "");
+        if (rPr?.getAttribute("sz")) { tamano = +rPr.getAttribute("sz") / 100; s.style.fontSize = pt(tamano); }
+        if (rPr?.getAttribute("b") === "1") s.style.fontWeight = "700";
+        if (rPr?.getAttribute("i") === "1") s.style.fontStyle = "italic";
+        const c = color(hijo(rPr, "a:solidFill")); if (c) s.style.color = c;
+        linea.append(s);
+      }
+      linea.style.fontSize = pt(tamano);
+      if (!corridas.length) linea.append(el("br"));
+      caja.append(linea);
+    }
+    return caja;
+  };
+  cuerpo.textContent = "";
+  const total = Math.min(rutas.length, 120);
+  if (!total) throw new Error("La presentación no tiene diapositivas.");
+  for (let i = 0; i < total; i++) {
+    if (turno !== visorTurno) return;
+    const ruta = rutas[i], doc = await xml(ruta); if (!doc) continue;
+    const rels = await relsDe(ruta);
+    const rLayout = Object.values(rels).find((r) => r.tipo.endsWith("/slideLayout"));
+    const layout = rLayout ? await xml(rLayout.destino) : null;
+    const rMaster = rLayout ? Object.values(await relsDe(rLayout.destino)).find((r) => r.tipo.endsWith("/slideMaster")) : null;
+    const master = rMaster ? await xml(rMaster.destino) : null;
+    const buscarPh = (d, ph) => d ? [...d.getElementsByTagName("p:sp")].find((sp) => { const o = phDe(sp); return o && ((ph.idx && o.idx === ph.idx) || o.tipo === ph.tipo || (ph.tipo === "ctrTitle" && o.tipo === "title") || (ph.tipo === "subTitle" && o.tipo === "body")); }) : null;
+    const diapo = el("div", { class: "vs-diapo", "aria-label": `Diapositiva ${i + 1} de ${rutas.length}` });
+    diapo.style.setProperty("--ar", `${(H / W) * 100}%`);
+    const fondo = [doc, layout, master].map((d) => d && color(hijo(bajo(d, "p:bg"), "p:bgPr") || bajo(d, "p:bgPr"))).find(Boolean); if (fondo) diapo.style.background = fondo;
+    const imagen = async (rid, rs) => { const r = rs[rid]; const f = r && zip.file(r.destino); if (!f) return null;
+      const ext = r.destino.split(".").pop().toLowerCase(); const tipo = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", svg: "image/svg+xml", webp: "image/webp", bmp: "image/bmp" }[ext];
+      if (!tipo) return null; const u = URL.createObjectURL(new Blob([await f.async("uint8array")], { type: tipo })); blobs.push(u); return u; };
+    const dibujar = async (arbol, rs, mapa, destino) => {
+      for (const n of arbol ? [...arbol.children] : []) {
+        if (n.tagName === "p:grpSp") {
+          const g = bajo(hijo(n, "p:grpSpPr"), "a:xfrm"); const off = bajo(g, "a:off"), ext = bajo(g, "a:ext"), cho = bajo(g, "a:chOff"), che = bajo(g, "a:chExt");
+          const sub = off && ext && cho && che ? (r) => { const sx = +ext.getAttribute("cx") / (+che.getAttribute("cx") || 1), sy = +ext.getAttribute("cy") / (+che.getAttribute("cy") || 1);
+            return mapa({ x: +off.getAttribute("x") + (r.x - cho.getAttribute("x")) * sx, y: +off.getAttribute("y") + (r.y - cho.getAttribute("y")) * sy, w: r.w * sx, h: r.h * sy }); } : mapa;
+          await dibujar(n, rs, sub, destino); continue;
+        }
+        if (!["p:sp", "p:pic", "p:graphicFrame", "p:cxnSp"].includes(n.tagName)) continue;
+        const ph = phDe(n);
+        let r = xfrmDe(n);
+        if (!r && ph) { for (const d of [layout, master]) { const o = buscarPh(d, ph); if (o && (r = xfrmDe(o))) break; } }
+        if (!r) continue;
+        const caja = el("div", { class: "vs-forma" }); posicion(caja, mapa(r));
+        const spPr = hijo(n, "p:spPr");
+        const relleno = color(hijo(spPr, "a:solidFill")); if (relleno) caja.style.background = relleno;
+        const borde = hijo(spPr, "a:ln"); const cb = borde && color(hijo(borde, "a:solidFill")); if (cb) caja.style.border = `max(1px, ${pt((+borde.getAttribute("w") || 12700) / 12700)}) solid ${cb}`;
+        if (bajo(spPr, "a:prstGeom")?.getAttribute("prst") === "ellipse") caja.style.borderRadius = "50%";
+        if (n.tagName === "p:pic") { const u = await imagen(bajo(n, "a:blip")?.getAttribute("r:embed"), rs); if (u) caja.append(el("img", { src: u, alt: "" })); }
+        else if (n.tagName === "p:graphicFrame" && bajo(n, "a:tbl")) {
+          const t = el("table"); for (const tr of bajo(n, "a:tbl").getElementsByTagName("a:tr")) t.append(el("tr", {}, [...tr.getElementsByTagName("a:tc")].map((tc) => { const td = el("td"); td.append(parrafos(bajo(tc, "a:txBody"), 12)); const f = color(hijo(hijo(tc, "a:tcPr"), "a:solidFill")); if (f) td.style.background = f; return td; })));
+          caja.append(t); caja.classList.add("vs-tabla-pp");
+        } else if (n.tagName === "p:sp") {
+          const tx = hijo(n, "p:txBody");
+          if (tx && tx.textContent.trim()) caja.append(parrafos(tx, ph && /title/i.test(ph.tipo) ? (ph.tipo === "ctrTitle" ? 44 : 32) : 18));
+        }
+        destino.append(caja);
+      }
+    };
+    await dibujar(bajo(doc, "p:spTree"), rels, (r) => r, diapo);
+    cuerpo.append(diapo, el("small", { class: "vs-num" }, `${i + 1} / ${rutas.length}`));
+  }
+  if (rutas.length > total) cuerpo.append(el("p", { class: "vs-msg" }, `Se muestran ${total} de ${rutas.length} diapositivas.`));
+}
 async function verArchivo({ nombre, mime = "", bytes = 0, url, obtenerUrl, bajar }) {
   const tipo = tipoVista(mime, nombre);
   const dlg = $("dlg-visor"), cuerpo = $("vs-cuerpo"), turno = ++visorTurno;
   $("vs-titulo").textContent = nombre || "Archivo";
   $("vs-bajar").onclick = bajar || null; $("vs-bajar").hidden = !bajar;
   cuerpo.replaceChildren(el("p", { class: "vs-msg" }, "Abriendo…"));
+  cuerpo.classList.toggle("lista", tipo === "pptx");
   if (!dlg.open) dlg.showModal();
-  const limite = { pdf: 60e6, docx: 25e6, texto: 4e6 }[tipo];
+  const limite = { pdf: 60e6, docx: 25e6, hoja: 25e6, pptx: 80e6, html: 4e6, texto: 4e6 }[tipo];
+  const blobs = []; dlg.addEventListener("close", () => blobs.forEach((u) => URL.revokeObjectURL(u)), { once: true });
   try {
     if (!tipo) throw new Error("Este tipo de archivo no se puede ver aquí. Usa «Descargar».");
     if (limite && bytes > limite) throw new Error(`El archivo es muy grande para verlo aquí (${tam(bytes)}). Usa «Descargar».`);
     url = url || await obtenerUrl();
     if (!url) throw new Error("El archivo ya no está disponible.");
     if (turno !== visorTurno) return;
-    if (tipo === "imagen") cuerpo.replaceChildren(el("img", { src: url, alt: nombre }));
+    const bajarDatos = () => fetch(url).then((r) => { if (!r.ok) throw new Error("No se pudo abrir (HTTP " + r.status + ")"); return r.arrayBuffer(); });
+    if (tipo === "imagen") {
+      const img = el("img", { src: url, alt: nombre, class: "vs-img", title: "Toca para acercar" });
+      img.onclick = () => img.classList.toggle("zoom");
+      img.onerror = () => cuerpo.replaceChildren(el("p", { class: "vs-msg" }, "No se pudo cargar la imagen."));
+      cuerpo.replaceChildren(img);
+    }
+    else if (tipo === "hoja") await pintarHoja(cuerpo, await bajarDatos(), turno);
+    else if (tipo === "pptx") await pintarPptx(cuerpo, await bajarDatos(), turno, blobs);
+    else if (tipo === "html") {
+      // Página web: se muestra tal cual se ve, aislada (sin scripts ni acceso a la app)
+      const u = URL.createObjectURL(new Blob([await (await fetch(url)).text()], { type: "text/html;charset=utf-8" })); blobs.push(u);
+      cuerpo.replaceChildren(el("iframe", { class: "vs-web", src: u, sandbox: "", title: nombre, referrerpolicy: "no-referrer" }));
+    }
     else if (tipo === "video") cuerpo.replaceChildren(el("video", { src: url, controls: true, playsinline: true, autoplay: true }));
     else if (tipo === "audio") cuerpo.replaceChildren(el("audio", { src: url, controls: true, autoplay: true }));
     else if (tipo === "pdf") await pintarPdf(cuerpo, url, turno);
@@ -679,6 +830,7 @@ function pintarNube() {
     const acc = el("div", { class: "acc" });
     const fecha = new Date(a.creado).toLocaleDateString("es", { day: "numeric", month: "short", year: "numeric" });
     if (a.mime === MIME_TARJETAS) acc.append(el("button", { type: "button", class: "mini", onclick: () => abrirTarjetas(a.ruta, a.nombre) }, "🃏 Repasar"));
+    else if (tipoVista(a.mime, a.nombre)) acc.append(el("button", { type: "button", class: "mini", title: "Ver aquí", onclick: () => verNube(a) }, "👁"));
     acc.append(
       el("button", { type: "button", class: "mini", title: "Descargar", onclick: () => bajarNube(a) }, "⬇"),
       el("button", { type: "button", class: "mini", title: "Mover a otra carpeta", onclick: () => moverNube([a]) }, "📁"),
@@ -699,15 +851,13 @@ function pintarNube() {
       vista.textContent = "";
       if (a.mime.startsWith("image/")) {
         vista.append(el("img", { src: url, alt: a.nombre, loading: "lazy" }));
-        vista.onclick = () => { const v = el("div", { class: "visor", onclick: () => v.remove() }, el("img", { src: url, alt: a.nombre })); document.body.append(v); };
+        vista.onclick = () => verNube(a);
       } else if (a.mime.startsWith("video/")) vista.append(el("video", { src: url, controls: true, playsinline: true, preload: "metadata" }));
       else vista.append(el("audio", { src: url, controls: true, preload: "none" }));
     }
   });
   for (const { a, vista } of tarjetas) if (!/^(image|video|audio)\//.test(a.mime)) vista.onclick = () => a.mime === MIME_TARJETAS ? abrirTarjetas(a.ruta, a.nombre)
-    : tipoVista(a.mime, a.nombre) ? verArchivo({ nombre: a.nombre, mime: a.mime, bytes: a.bytes, bajar: () => bajarNube(a),
-      obtenerUrl: async () => nube.urls.get(a.id) || (await apiNube("/nube/urls", { method: "POST", body: JSON.stringify({ ids: [a.id] }) }))[a.id] })
-    : abrirEnPestana(a);
+    : tipoVista(a.mime, a.nombre) ? verNube(a) : abrirEnPestana(a);
 }
 $("nube-mas").onclick = () => { nube.mostrar += 60; pintarNube(); };
 $("nube-buscar").addEventListener("input", (e) => { nube.q = e.target.value; nube.mostrar = 60; pintarNube(); });
@@ -742,6 +892,10 @@ function renombrarNube(a) {
       try { await apiNube(`/nube/${a.id}/renombrar`, { method: "POST", body: JSON.stringify({ nombre }) }); a.nombre = nombre; pintarNube(); }
       catch (e) { alert(e.message); }
     });
+}
+function verNube(a) {
+  return verArchivo({ nombre: a.nombre, mime: a.mime, bytes: a.bytes, bajar: () => bajarNube(a),
+    obtenerUrl: async () => nube.urls.get(a.id) || (await apiNube("/nube/urls", { method: "POST", body: JSON.stringify({ ids: [a.id] }) }))[a.id] });
 }
 async function abrirEnPestana(a) {
   const w = window.open("", "_blank");
@@ -1118,10 +1272,12 @@ function tarjetaArchivo(a) {
   }
   urlRuta(a.ruta).then((url) => {
     if (!url) { caja.append(el("div", { class: "tarjeta-arch" }, el("span", { class: "ico" }, "⚠️"), el("div", { class: "meta" }, el("b", {}, a.nombre), el("small", {}, "El archivo ya no está disponible")))); return; }
-    const acc = el("div", { class: "archivo-acc" }, bajar(), el("span", { class: "mono", style: "font-size:10.5px" }, a.nombre + " · " + tam(a.bytes || 0)));
+    const verGrande = () => verArchivo({ nombre: a.nombre, mime, bytes: a.bytes, url, bajar: () => bajarRuta(a.ruta, a.nombre) });
+    const acc = el("div", { class: "archivo-acc" }, /^(image|video)\//.test(mime) ? el("a", { href: "#", onclick: (e) => { e.preventDefault(); verGrande(); } }, "⛶ Ver en grande") : null,
+      bajar(), el("span", { class: "mono", style: "font-size:10.5px" }, a.nombre + " · " + tam(a.bytes || 0)));
     if (mime.startsWith("image/")) {
       const img = el("img", { src: url, alt: a.nombre, loading: "lazy" });
-      img.onclick = () => { const v = el("div", { class: "visor", onclick: () => v.remove() }, el("img", { src: url, alt: a.nombre })); document.body.append(v); };
+      img.onclick = verGrande; img.title = "Ver en grande";
       caja.append(el("div", { class: "archivo-img" }, img), acc);
     } else if (mime.startsWith("video/")) {
       caja.append(el("div", { class: "archivo-vid" }, el("video", { src: url, controls: true, playsinline: true, preload: "metadata" })), acc);
