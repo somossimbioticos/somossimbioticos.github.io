@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Licitación transparente en blockchain · Somos Simbióticos</title>
+  <meta name="description" content="Simulación en vivo: 3 empresas ofertan en una licitación pública con contratos inteligentes de Ethereum, y un funcionario corrupto intenta hacer trampa. Con guía para explicar cómo la blockchain puede ayudar contra la corrupción.">
+  <link rel="canonical" href="https://somossimbioticos.github.io/licitacion/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://somossimbioticos.github.io/licitacion/">
+  <meta property="og:title" content="Licitación transparente en blockchain">
+  <meta property="og:description" content="3 empresas, 1 corrupto y un contrato inteligente que no se deja sobornar. Simulación educativa de Somos Simbióticos.">
+  <meta property="og:image" content="https://somossimbioticos.github.io/icon-512.png">
+  <meta name="theme-color" content="#0B0F14">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+  <link rel="stylesheet" href="../base.css">
+  <link rel="stylesheet" href="estilo.css">
+  <script type="module" src="simulacion.js"></script>
+</head>
+<body>
+  <a class="saltar" href="#principal">Saltar al contenido</a>
+  <header class="nav">
+    <div class="envoltura">
+      <a class="marca" href="/" aria-label="Somos Simbióticos, inicio"><img src="/logo.svg" alt="" width="32" height="32"><span>Somos Simbióticos</span></a>
+      <nav class="pestanas" aria-label="Secciones">
+        <a href="#simulacion">▶ Simulación</a>
+        <a href="#contrato">📜 El contrato</a>
+        <a href="#guia">🎤 Cómo explicarlo</a>
+      </nav>
+      <div class="herr">
+        <button type="button" id="btn-tema" class="btn btn-borde btn-chico">☀️ Claro</button>
+        <button type="button" id="btn-pantalla" class="btn btn-borde btn-chico" title="Pantalla completa">⛶</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="principal">
+    <!-- ═══════════════════════ SIMULACIÓN ═══════════════════════ -->
+    <section data-panel="simulacion" class="envoltura panel-sim" aria-labelledby="t-sim">
+      <div class="cabeza">
+        <div>
+          <p class="etq">Simulación en vivo · Ethereum · contratos inteligentes</p>
+          <h1 id="t-sim">Licitación transparente <span>en blockchain</span></h1>
+          <p class="sub">Tres empresas ofertan. Un funcionario corrupto intenta hacer trampa. Un contrato inteligente decide, y todo queda a la vista de cualquiera.</p>
+        </div>
+        <button type="button" id="btn-reiniciar" class="btn btn-borde btn-chico">↺ Reiniciar</button>
+      </div>
+
+      <dl class="caso">
+        <div><dt>Licitación</dt><dd>LP-001-2026 · Alcaldía de Villa Esperanza <em>(ficticia)</em></dd></div>
+        <div><dt>Objeto</dt><dd>Puente peatonal de la vereda El Progreso</dd></div>
+        <div><dt>Presupuesto oficial</dt><dd class="num">$ 500.000.000</dd></div>
+        <div><dt>Regla para ganar</dt><dd>La oferta más baja que no supere el presupuesto</dd></div>
+        <div class="ancho"><dt>Contrato en la red</dt><dd class="mono" id="dato-contrato">aún sin publicar</dd></div>
+        <div><dt>Hora en la cadena</dt><dd id="dato-reloj">—</dd></div>
+        <div><dt>Cierre de ofertas</dt><dd id="dato-cierre">—</dd></div>
+        <div><dt>Cierre de apertura</dt><dd id="dato-apertura">—</dd></div>
+      </dl>
+
+      <ol class="fases" id="fases" aria-label="Fases de la licitación"></ol>
+      <p class="fase-movil" id="fase-movil"></p>
+
+      <div class="tablero">
+        <div class="col-principal">
+          <div class="narra" id="narra" aria-live="polite"></div>
+          <div id="accion"></div>
+        </div>
+
+        <aside class="col-lateral">
+          <section class="corrupto" aria-labelledby="t-corrupto">
+            <div class="villano">
+              <span class="avatar" aria-hidden="true">🦹</span>
+              <div>
+                <h2 id="t-corrupto">Don Torcido</h2>
+                <p>Funcionario de la Alcaldía. Quiere que gane la empresa de su cuñado.</p>
+              </div>
+            </div>
+            <div class="marcador" id="marcador" aria-live="polite"></div>
+            <div class="amigos" id="amigos"></div>
+            <h3>Sus trampas</h3>
+            <div class="ataques" id="ataques"></div>
+          </section>
+
+          <section class="red" aria-labelledby="t-red">
+            <div class="sec-cab"><h2 id="t-red">🌐 Las copias de la cadena</h2><small id="nodos-resumen"></small></div>
+            <p class="nota">Cada institución guarda una copia idéntica. En Ethereum real son miles de computadores en todo el mundo.</p>
+            <div class="nodos" id="nodos"></div>
+          </section>
+        </aside>
+      </div>
+
+      <section class="cadena" aria-labelledby="t-cadena">
+        <div class="sec-cab"><h2 id="t-cadena">⛓️ La cadena de bloques</h2><small id="cadena-total"></small></div>
+        <p class="nota">Cada bloque guarda la huella del anterior: por eso se llama <b>cadena</b>. Toca un bloque para auditarlo.</p>
+        <div class="vistas"><span>Ver la copia de:</span><div id="vistas" role="group" aria-label="Elegir la copia"></div></div>
+        <div class="bloques" id="bloques"></div>
+      </section>
+
+      <section class="registro-sec" aria-labelledby="t-registro">
+        <h2 id="t-registro">📋 Registro público</h2>
+        <ol class="registro" id="registro" aria-live="polite"></ol>
+      </section>
+    </section>
+
+    <!-- ═══════════════════════ CONTRATO ═══════════════════════ -->
+    <section data-panel="contrato" class="envoltura panel-texto" aria-labelledby="t-contrato" hidden>
+      <p class="etq">El código que nadie puede cambiar</p>
+      <h1 id="t-contrato">El contrato <span>inteligente</span></h1>
+      <p class="sub">Este es el contrato que usa la simulación, escrito en Solidity, el lenguaje de Ethereum. Compila sin errores ni advertencias con Solidity 0.8.24. Un contrato inteligente es un programa que, una vez publicado en la cadena, se ejecuta exactamente como está escrito: nadie lo puede apagar, saltar ni modificar.</p>
+      <div class="contrato-grid">
+        <pre class="codigo" tabindex="0" aria-label="Código del contrato en Solidity"><code><span class="com">// SPDX-License-Identifier: MIT</span>
+<span class="kw">pragma</span> <span class="kw">solidity</span> ^0.8.24;
+
+<span class="com">/// @title Licitación pública con ofertas selladas (ejemplo educativo de Somos Simbióticos)</span>
+<span class="com">/// @notice Gana la oferta más baja que no supere el presupuesto. Nadie puede cambiar estas reglas.</span>
+<span class="kw">contract</span> LicitacionPublica {
+    <span class="com">// ── Reglas fijadas al publicar. &quot;immutable&quot; = nunca se pueden cambiar, ni el alcalde.</span>
+    <span class="kw">address</span> <span class="kw">public</span> <span class="kw">immutable</span> entidad;
+    <span class="kw">uint256</span> <span class="kw">public</span> <span class="kw">immutable</span> presupuestoOficial;
+    <span class="kw">uint256</span> <span class="kw">public</span> <span class="kw">immutable</span> cierreOfertas;     <span class="com">// hasta aquí se reciben sobres sellados</span>
+    <span class="kw">uint256</span> <span class="kw">public</span> <span class="kw">immutable</span> cierreApertura;    <span class="com">// hasta aquí se abren los sobres</span>
+    <span class="kw">string</span> <span class="kw">public</span> objeto;
+
+    <span class="com">// ── Lo que queda escrito para siempre en la cadena</span>
+    <span class="kw">mapping</span>(<span class="kw">address</span> =&gt; <span class="kw">bytes32</span>) <span class="kw">public</span> sobreSellado;   <span class="com">// huella de cada oferta</span>
+    <span class="kw">mapping</span>(<span class="kw">address</span> =&gt; <span class="kw">uint256</span>) <span class="kw">public</span> precioRevelado; <span class="com">// precio, solo después del cierre</span>
+    <span class="kw">address</span> <span class="kw">public</span> ganador;
+    <span class="kw">uint256</span> <span class="kw">public</span> mejorPrecio = <span class="kw">type</span>(<span class="kw">uint256</span>).max;
+    <span class="kw">bool</span> <span class="kw">public</span> adjudicada;
+
+    <span class="kw">event</span> OfertaSellada(<span class="kw">address</span> <span class="kw">indexed</span> oferente, <span class="kw">bytes32</span> huella);
+    <span class="kw">event</span> OfertaAbierta(<span class="kw">address</span> <span class="kw">indexed</span> oferente, <span class="kw">uint256</span> precio, <span class="kw">bool</span> dentroDelPresupuesto);
+    <span class="kw">event</span> Adjudicada(<span class="kw">address</span> <span class="kw">indexed</span> ganador, <span class="kw">uint256</span> precio);
+
+    <span class="kw">constructor</span>(<span class="kw">string</span> <span class="kw">memory</span> _objeto, <span class="kw">uint256</span> _presupuesto, <span class="kw">uint256</span> _cierreOfertas, <span class="kw">uint256</span> _cierreApertura) {
+        <span class="kw">require</span>(_cierreOfertas &gt; block.timestamp &amp;&amp; _cierreApertura &gt; _cierreOfertas, <span class="str">&quot;Fechas invalidas&quot;</span>);
+        entidad = msg.sender;
+        objeto = _objeto;
+        presupuestoOficial = _presupuesto;
+        cierreOfertas = _cierreOfertas;
+        cierreApertura = _cierreApertura;
+    }
+
+    <span class="com">/// @notice Fase 1: cada empresa envía SOLO la huella de su oferta: keccak256(precio, secreto, su dirección).</span>
+    <span class="kw">function</span> ofertar(<span class="kw">bytes32</span> huella) <span class="kw">external</span> {
+        <span class="kw">require</span>(block.timestamp &lt; cierreOfertas, <span class="str">&quot;Plazo cerrado&quot;</span>);
+        <span class="kw">require</span>(sobreSellado[msg.sender] == <span class="kw">bytes32</span>(0), <span class="str">&quot;Ya enviaste una oferta&quot;</span>);
+        <span class="kw">require</span>(huella != <span class="kw">bytes32</span>(0), <span class="str">&quot;Huella vacia&quot;</span>);
+        sobreSellado[msg.sender] = huella;
+        <span class="kw">emit</span> OfertaSellada(msg.sender, huella);
+    }
+
+    <span class="com">/// @notice Fase 2: después del cierre, cada empresa abre su sobre. Si el precio no coincide con la huella, se rechaza.</span>
+    <span class="kw">function</span> abrirOferta(<span class="kw">uint256</span> precio, <span class="kw">bytes32</span> secreto) <span class="kw">external</span> {
+        <span class="kw">require</span>(block.timestamp &gt;= cierreOfertas, <span class="str">&quot;Aun no se pueden abrir los sobres&quot;</span>);
+        <span class="kw">require</span>(block.timestamp &lt; cierreApertura, <span class="str">&quot;Plazo de apertura cerrado&quot;</span>);
+        <span class="kw">require</span>(sobreSellado[msg.sender] != <span class="kw">bytes32</span>(0), <span class="str">&quot;No enviaste oferta&quot;</span>);
+        <span class="kw">require</span>(precioRevelado[msg.sender] == 0, <span class="str">&quot;Ya abriste tu oferta&quot;</span>);
+        <span class="kw">require</span>(keccak256(abi.encodePacked(precio, secreto, msg.sender)) == sobreSellado[msg.sender],
+                <span class="str">&quot;No coincide con la oferta sellada&quot;</span>);
+        <span class="kw">require</span>(precio &gt; 0, <span class="str">&quot;Precio invalido&quot;</span>);
+        precioRevelado[msg.sender] = precio;
+        <span class="kw">bool</span> valida = precio &lt;= presupuestoOficial;
+        <span class="kw">if</span> (valida &amp;&amp; precio &lt; mejorPrecio) {
+            mejorPrecio = precio;
+            ganador = msg.sender;
+        }
+        <span class="kw">emit</span> OfertaAbierta(msg.sender, precio, valida);
+    }
+
+    <span class="com">/// @notice Fase 3: CUALQUIER persona puede ejecutarla. El ganador lo decide el código, no un funcionario.</span>
+    <span class="kw">function</span> adjudicar() <span class="kw">external</span> {
+        <span class="kw">require</span>(block.timestamp &gt;= cierreApertura, <span class="str">&quot;Aun no termina la apertura&quot;</span>);
+        <span class="kw">require</span>(!adjudicada, <span class="str">&quot;Ya fue adjudicada&quot;</span>);
+        <span class="kw">require</span>(ganador != <span class="kw">address</span>(0), <span class="str">&quot;Ninguna oferta valida&quot;</span>);
+        adjudicada = true;
+        <span class="kw">emit</span> Adjudicada(ganador, mejorPrecio);
+    }
+
+    <span class="com">// No existe ninguna función para elegir el ganador &quot;a dedo&quot;, cambiar el presupuesto,</span>
+    <span class="com">// borrar ofertas o mover las fechas. Si no está escrita aquí, nadie la puede ejecutar.</span>
+}</code></pre>
+        <div class="claves">
+          <article class="clave c-cian"><h3>1 · Reglas que no se mueven</h3><p>El presupuesto y las fechas se marcan como <code>immutable</code>: se fijan al publicar y ya no existe forma de cambiarlas. Ni el alcalde, ni el concejo, ni un hacker.</p></article>
+          <article class="clave c-ambar"><h3>2 · Sobre sellado</h3><p>En <code>ofertar</code> solo se envía la huella <code>keccak256(precio, secreto, dirección)</code>. Nadie ve el precio, pero queda comprometido. En <code>abrirOferta</code> el contrato recalcula la huella: si el precio cambió, no coincide.</p></article>
+          <article class="clave c-violeta"><h3>3 · La hora la pone la red</h3><p><code>block.timestamp</code> es la hora del bloque, acordada por la red. No hay sello de radicado que se pueda «correr».</p></article>
+          <article class="clave c-verde"><h3>4 · Nadie elige a dedo</h3><p><code>adjudicar</code> la puede ejecutar cualquier persona, y el ganador ya lo calculó el código. No hay ninguna función para escoger al ganador: si no está escrita, no existe.</p></article>
+          <article class="clave c-brasa"><h3>5 · Todo deja rastro</h3><p>Los <code>event</code> quedan guardados para siempre. Y las transacciones rechazadas también quedan en la cadena, con la firma de quien lo intentó.</p></article>
+          <article class="clave c-gris"><h3>Lo que este ejemplo simplifica</h3><p>Una licitación real evalúa también experiencia, calidad y requisitos. Eso se puede programar con puntajes públicos, pero alguien tiene que certificar los documentos: la cadena garantiza que nadie los cambie después, no que sean verdad.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════ GUÍA ═══════════════════════ -->
+    <section data-panel="guia" class="envoltura panel-texto guia" aria-labelledby="t-guia" hidden>
+      <p class="etq">Para quien presenta · 25 a 35 minutos</p>
+      <h1 id="t-guia">Cómo <span>explicarlo</span></h1>
+      <p class="sub">Un guion para mostrar, con esta simulación, qué es la blockchain y cómo podría ayudarle al Estado a evitar la corrupción. Lo que está en los recuadros es lo que puedes decir casi textual.</p>
+      <p><button type="button" class="btn btn-borde btn-chico" id="btn-imprimir">🖨️ Imprimir esta guía</button></p>
+
+      <h2>Antes de empezar</h2>
+      <ul>
+        <li><b>Pide 3 voluntarios.</b> Cada uno representa una empresa y escribe su nombre en su tarjeta.</li>
+        <li><b>Don Torcido</b>, el funcionario corrupto, lo haces tú o un cuarto voluntario con ganas de actuar. Las trampas están en el recuadro rojo.</li>
+        <li>Diles a los voluntarios que piensen <b>un precio en secreto</b> entre 300 y 500 millones y que lo recuerden: lo necesitarán al final. El campo oculta los números para que el público no los vea.</li>
+        <li>Proyecta en pantalla grande (el botón de pantalla completa está arriba a la derecha). Si la sala tiene mucha luz, usa <b>☀️ Claro</b>. Funciona sin instalar nada, también en el celular.</li>
+        <li>Es una simulación: nada se envía a internet ni cuesta dinero. Pero las billeteras, las firmas y las huellas usan <b>la misma criptografía real de Ethereum</b>.</li>
+      </ul>
+
+      <h2>1 · El gancho (2 minutos)</h2>
+      <blockquote>¿Cómo se roba en una licitación? Casi siempre con los mismos trucos: alguien de adentro le filtra a un amigo cuánto ofertaron los demás; se recibe una oferta «de último minuto» después del cierre; se cambia o se pierde un documento; se adjudica a dedo; o simplemente desaparece el expediente. Hoy vamos a intentar hacer todas esas trampas… en vivo. Y vamos a ver qué pasa.</blockquote>
+
+      <h2>2 · La blockchain en tres ideas (5 minutos)</h2>
+      <h3>Idea 1: un cuaderno público con muchas copias</h3>
+      <blockquote>Imaginen un cuaderno donde se anota todo lo que pasa en la licitación. Pero no lo tiene solo la Alcaldía: la Contraloría, la Procuraduría, una universidad y la veeduría ciudadana tienen copias idénticas. Para hacer trampa habría que cambiar todas las copias al mismo tiempo. En Ethereum no son cinco copias: son miles de computadores en todo el mundo.</blockquote>
+      <h3>Idea 2: cada página tiene una huella digital</h3>
+      <blockquote>Cada página del cuaderno —cada <b>bloque</b>— tiene una huella digital que se calcula con su contenido y con la huella de la página anterior. Si alguien cambia una sola coma, la huella cambia por completo y deja de encajar con todo lo que viene después. Por eso se llama <b>cadena de bloques</b>.</blockquote>
+      <h3>Idea 3: cada movimiento lleva una firma que no se puede falsificar</h3>
+      <blockquote>Cada empresa tiene una <b>llave privada</b>, como un sello que solo ella tiene. Con ese sello firma todo lo que envía, y cualquiera puede comprobar que la firma es suya. Si otro intenta firmar a su nombre, la matemática lo delata en milésimas de segundo.</blockquote>
+      <h3>¿Y qué es Ethereum y un contrato inteligente?</h3>
+      <blockquote>Ethereum es una blockchain que, además de guardar datos, ejecuta programas: los <b>contratos inteligentes</b>. Piensen en una máquina de dulces: metes la moneda y sale el producto; no hay un vendedor al que se le pueda pagar por debajo. Un contrato inteligente es igual: las reglas se cumplen solas, para todos, y nadie las puede saltar.</blockquote>
+      <p class="nota">Dato útil: desde el 15 de septiembre de 2022 («The Merge») Ethereum funciona con <b>prueba de participación</b>: los validadores ponen dinero en garantía y lo pierden si hacen trampa. Sale un bloque cada 12 segundos, y el cambio redujo su consumo de energía en cerca de un 99,95 %.</p>
+
+      <h2>3 · La demostración, paso a paso (12 a 15 minutos)</h2>
+      <h3>Fase 1 · Publicación</h3>
+      <p><b>Haz:</b> clic en «Publicar el contrato en la red». Muestra el bloque nuevo y abre la pestaña «El contrato».</p>
+      <blockquote>Las reglas quedaron grabadas: el presupuesto, las fechas y cómo se elige al ganador. Miren el código: no existe ninguna función para escoger al ganador a dedo. Si no está escrita, nadie la puede usar.</blockquote>
+      <h3>Fase 2 · Ofertas en sobre sellado</h3>
+      <p><b>Haz:</b> cada voluntario escribe su precio y pulsa «Sellar y enviar».</p>
+      <blockquote>A la cadena no llega el precio: llega su huella. Es como un sobre lacrado. Nadie lo puede abrir… pero tampoco se puede cambiar lo que hay adentro.</blockquote>
+      <p><b>Trampas para esta fase:</b></p>
+      <ul>
+        <li><b>👀 Espiar:</b> Don Torcido solo ve huellas. Pulsa «Intentar adivinar» y verán que prueba 600 precios por empresa sin acertar ninguno: le falta la clave secreta.</li>
+        <li><b>🎭 Hacerse pasar por otra empresa:</b> la transacción dice venir de una empresa, pero la firma es de Don Torcido. Ningún nodo la acepta.</li>
+        <li><b>✏️ Cambiar la oferta de un rival:</b> la más visual. La copia de la Alcaldía se pone en rojo porque la huella ya no coincide. En el paso 2 rehace todas las huellas… y aun así pierde 1 contra 4.</li>
+      </ul>
+      <h3>Fase 3 · Cierre</h3>
+      <p><b>Haz:</b> «Cerrar el plazo». Prueba <b>⏰ Meter una oferta después del cierre</b>.</p>
+      <blockquote>El contrato la rechazó porque la fecha la pone la red, no un sello de radicado. Y fíjense en algo poderoso: el intento quedó guardado para siempre en un bloque, con la dirección de su empresa. Hoy esas cosas desaparecen; aquí quedan como evidencia.</blockquote>
+      <h3>Fase 4 · Apertura</h3>
+      <p><b>Haz:</b> cada voluntario escribe otra vez su precio y pulsa «Abrir mi oferta». Opcional: pide que uno se equivoque a propósito para que el público vea el rechazo.</p>
+      <p><b>Trampa:</b> <b>🔄 Bajar su precio después de ver a los demás</b>. Don Torcido ve la oferta más baja e intenta abrir la suya un millón por debajo. La huella no coincide.</p>
+      <blockquote>Este es el truco más viejo: conocer las ofertas ajenas y presentar la propia «un pesito más barata». Aquí es imposible, porque cada uno se comprometió con su huella antes de ver a los demás.</blockquote>
+      <h3>Fase 5 · Adjudicación</h3>
+      <p><b>Haz:</b> «Cerrar la apertura y adjudicar». La ejecuta la veeduría ciudadana. Luego prueba <b>💰 Sobornar para adjudicar a dedo</b> y <b>🗑️ Borrar el expediente</b>.</p>
+      <blockquote>Don Torcido intentó varias trampas y no logró ninguna. No porque se haya vuelto honesto, sino porque el sistema no se lo permitió. Esa es la diferencia: no dependemos de que el funcionario sea bueno; podemos comprobarlo nosotros mismos.</blockquote>
+
+      <h2>4 · ¿Cómo podría cambiar el Estado? (5 minutos)</h2>
+      <ul>
+        <li><b>Contratación pública:</b> reglas, ofertas y adjudicación que cualquiera puede verificar, como en esta simulación.</li>
+        <li><b>Seguir cada peso del presupuesto:</b> de la Nación al municipio, del municipio al contratista y del contratista a los proveedores, con cada pago registrado.</li>
+        <li><b>Subsidios y programas sociales:</b> pagos que llegan directo a quien los necesita, sin intermediarios que «cobren comisión», y con listas públicas para evitar beneficiarios falsos.</li>
+        <li><b>Registro de tierras:</b> títulos de propiedad que no se pueden falsificar ni «desaparecer».</li>
+        <li><b>Diplomas, licencias y certificados:</b> verificables en segundos por cualquier empresa o entidad.</li>
+        <li><b>Obras y regalías:</b> pagos que solo se liberan cuando hay evidencia pública del avance.</li>
+      </ul>
+      <blockquote>La blockchain cambia la pregunta. Ya no es «¿confías en el funcionario?», sino «¿lo puedes comprobar tú mismo?».</blockquote>
+
+      <h2>5 · Lo que la blockchain NO resuelve</h2>
+      <p>Decirlo te da credibilidad. El propio Foro Económico Mundial advirtió que no es una solución mágica contra la corrupción.</p>
+      <ul>
+        <li><b>Si entra basura, se guarda basura.</b> Si un interventor certifica una obra que no existe, la cadena guarda esa mentira para siempre. Se necesitan veedurías, fotos, sensores y control ciudadano.</li>
+        <li><b>Pliegos a la medida.</b> Si las reglas se escriben para que solo pueda ganar el amigo, el contrato las cumplirá fielmente. La ventaja es que quedan públicas desde el principio y se pueden denunciar antes.</li>
+        <li><b>Acuerdos por debajo de la mesa entre empresas.</b> Si los oferentes pactan precios por fuera, la cadena no lo ve; pero los datos abiertos ayudan a detectar patrones sospechosos.</li>
+        <li><b>Errores en el código.</b> Como el contrato no se puede cambiar, hay que auditarlo muy bien antes de publicarlo.</li>
+        <li><b>Identidad, privacidad, conectividad, capacitación y leyes</b> que reconozcan estos registros. La tecnología sola no basta.</li>
+      </ul>
+      <blockquote>No es una varita mágica. Es una herramienta que obliga a la transparencia y le quita escondites al corrupto. Las personas y las instituciones honestas siguen siendo necesarias.</blockquote>
+
+      <h2>6 · Casos reales para mencionar</h2>
+      <ul>
+        <li><b>Colombia, 2019–2020.</b> El Foro Económico Mundial, el BID y la Procuraduría General de la Nación exploraron un prototipo sobre la red pública de Ethereum, desarrollado con ingenieros de la Universidad Nacional, para la contratación del Programa de Alimentación Escolar (PAE). La idea: que periodistas y ciudadanos pudieran vigilar el proceso y alertar irregularidades. El informe habló de «optimismo cauteloso». <a href="https://www.weforum.org/stories/2020/06/governments-leverage-blockchain-public-procurement-corruption/" rel="noopener">Foro Económico Mundial</a> · <a href="https://www.globalgovernmentforum.com/colombian-blockchain-trial-cause-for-cautious-optimism-says-wef" rel="noopener">Global Government Forum</a></li>
+        <li><b>LACChain.</b> Alianza impulsada por BID Lab (aprobada en 2019) para usar blockchain en América Latina y el Caribe, con una red basada en Hyperledger Besu, compatible con Ethereum y administrada por sus miembros. <a href="https://www.iadb.org/es/noticias/anuncian-alianza-global-para-impulsar-el-uso-de-blockchain-en-america-latina-y-el-caribe" rel="noopener">BID</a></li>
+        <li><b>Ethereum con prueba de participación</b> desde el 15 de septiembre de 2022, con bloques cada 12 segundos. <a href="https://www.theblock.co/post/166708/the-merge-everything-you-need-to-know-about-ethereums-big-upgrade" rel="noopener">The Block</a></li>
+      </ul>
+
+      <h2>7 · Preguntas que te pueden hacer</h2>
+      <dl class="faq">
+        <dt>¿Es lo mismo que Bitcoin?</dt>
+        <dd>No. Las dos son blockchains, pero Bitcoin es sobre todo dinero digital; Ethereum además ejecuta programas: los contratos inteligentes.</dd>
+        <dt>¿Hay que comprar criptomonedas?</dt>
+        <dd>En la red pública de Ethereum cada transacción paga una pequeña tarifa («gas») en ether. Un gobierno también puede usar una red compatible con Ethereum administrada por instituciones, como LACChain, sin especular con criptomonedas.</dd>
+        <dt>¿Y si el gobierno apaga sus servidores?</dt>
+        <dd>En una red pública hay miles de nodos en muchos países. Apagar los de una entidad no borra nada: es lo que muestra la trampa «Borrar el expediente».</dd>
+        <dt>¿Todo el mundo ve mis datos?</dt>
+        <dd>Lo que se escribe en una blockchain pública lo puede ver cualquiera. Por eso se guardan datos que deben ser públicos (contratos, montos, fechas) o huellas de documentos, no información personal.</dd>
+        <dt>¿Un hacker puede cambiar el contrato?</dt>
+        <dd>Una vez publicado, el código no se puede cambiar. Por eso se audita antes: si tiene un error, el error también es permanente.</dd>
+        <dt>¿Esto ya se usa en Colombia?</dt>
+        <dd>Ha habido pilotos, como el del PAE. Las compras públicas oficiales se siguen haciendo en el SECOP. La simulación muestra hacia dónde se podría ir.</dd>
+        <dt>¿Qué pasa si pierdo mi llave privada?</dt>
+        <dd>Pierdes el control de esa cuenta. Por eso las instituciones usan custodia segura y mecanismos de recuperación.</dd>
+      </dl>
+
+      <h2>8 · Para cerrar</h2>
+      <blockquote>La corrupción vive en la oscuridad: en los sobres que se abren antes de tiempo, en los papeles que se pierden y en las decisiones que nadie puede revisar. La blockchain no reemplaza la ética, pero apaga esas sombras: las reglas son públicas, las trampas quedan registradas y cualquier ciudadano puede comprobarlo. Esa es la tecnología puesta al servicio de la gente.</blockquote>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <div class="envoltura">
+      <p><b>Simulación educativa de Somos Simbióticos.</b> La alcaldía, las empresas y las personas son ficticias. Las direcciones, firmas digitales (secp256k1) y huellas (Keccak-256) son la criptografía real de Ethereum, calculada en tu navegador; nada se envía a la red real ni cuesta dinero.</p>
+      <p><a href="/">← Volver a Somos Simbióticos</a></p>
+    </div>
+  </footer>
+
+  <dialog id="dlg" class="dlg" aria-labelledby="dlg-titulo">
+    <div class="dlg-cab"><h2 id="dlg-titulo"></h2><button type="button" class="cerrar" id="dlg-cerrar" aria-label="Cerrar">✕</button></div>
+    <div id="dlg-cuerpo" class="dlg-cuerpo"></div>
+  </dialog>
+</body>
+</html>
