@@ -955,7 +955,7 @@ $("nube-input").onchange = (e) => { const fs = [...e.target.files]; e.target.val
 const musica = { todas: [], cola: [], i: -1, aleatorio: true, repetir: "no", conVoces: false, verOcultas: false, ocultas: new Set(), audio: new Audio() };
 musica.audio.preload = "metadata";
 const tiempo = (s) => !isFinite(s) ? "0:00" : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-const tituloCancion = (n) => n.replace(/^voz_/, "Voz ").replace(/\.(mp3|m4a|wav|ogg|aac|opus)$/i, "").replace(/[_]+/g, " ").trim();
+const tituloCancion = (n) => n.replace(/^voz_/, "Voz ").replace(/^cancion_/, "🎤 ").replace(/\.(mp3|m4a|wav|ogg|aac|opus)$/i, "").replace(/[_]+/g, " ").trim();
 
 async function cargarMusica() {
   const oc = await sb.from("musica_oculta").select("ruta");
@@ -966,7 +966,7 @@ async function cargarMusica() {
   musica.todas = (data || []).flatMap((m) => {
     const deYoutube = (m.eventos || []).some((e) => e.nombre === "descargar_youtube" || e.nombre === "descargar_redes");
     return (m.adjuntos || []).filter((a) => (a.mime || "").startsWith("audio/") && a.ruta && !vistos.has(a.ruta) && vistos.add(a.ruta))
-      .map((a) => ({ ...a, titulo: tituloCancion(a.nombre), youtube: (deYoutube || /^musica_/.test(a.nombre)) && !/^voz_/.test(a.nombre), creado: m.creado }));
+      .map((a) => ({ ...a, titulo: tituloCancion(a.nombre), youtube: (deYoutube || /^(musica|cancion)_/.test(a.nombre)) && !/^voz_/.test(a.nombre), creado: m.creado }));
   }).filter((c) => {                     // la misma canción descargada varias veces aparece una sola vez (la más reciente)
     const k = c.titulo.toLowerCase();
     if (titulos.has(k)) return false;
@@ -1676,6 +1676,7 @@ const GRUPOS = [
 const ATAJOS = [
   { id: "imagen", g: "crear", ico: "🎨", titulo: "Crear una imagen", desc: "Describe lo que imaginas", pro: true },
   { id: "video", g: "crear", ico: "🎬", titulo: "Video con IA", desc: "Clip de 3 a 8 segundos (Veo)", pro: true },
+  { id: "cancion", g: "crear", ico: "🎤", titulo: "Crear canción", desc: "Canción con voz y letra, de 30 s o completa", pro: true, nuevo: true },
   { id: "musica", g: "crear", ico: "🎵", titulo: "Crear música", desc: "Pista instrumental original de ~30 s", pro: true },
   { id: "voz", g: "crear", ico: "🔊", titulo: "Texto a voz", desc: "Voz natural o voz expresiva", pro: true },
   { id: "video_codigo", g: "crear", ico: "🎞️", titulo: "Video con código", desc: "Animación con Python + voz natural o expresiva", pro: true },
@@ -1934,6 +1935,36 @@ async function abrirAtajo(id, conAdjunta = false) {
         enviar({ accion: "musica", params: { descripcion: f.get("descripcion").trim(), estilo: f.get("estilo"), animo: f.get("animo"),
           tempo: f.get("tempo"), instrumentos: f.get("instrumentos") || "", variantes: n } });
       });
+  } else if (id === "cancion") {
+    const generos = ["Pop", "Balada", "Cumbia", "Salsa", "Vallenato", "Reguetón", "Bachata", "Merengue", "Ranchera", "Rock", "Rap",
+      "Folk / acústica", "Góspel / alabanza", "Infantil", "Electrónica", "Jazz"];
+    const letra = el("textarea", { name: "letra", maxlength: 3000, rows: 7,
+      placeholder: "[Verso 1]\nEscribe aquí tu letra…\n\n[Coro]\nEl coro que se repite…" });
+    const cajaLetra = el("label", { hidden: true }, "Tu letra (usa [Verso], [Coro], [Puente] para las partes)", letra);
+    abrirDialogo("Crear canción", [
+      el("label", {}, "¿De qué trata la canción?", el("textarea", { name: "descripcion", required: true, maxlength: 800,
+        placeholder: "Ej.: una canción alegre para el cumpleaños de mi mamá Rosa, que le encanta bailar y cocinar" })),
+      el("div", { class: "fila-2" },
+        el("label", {}, "Género", el("select", { name: "estilo" }, el("option", { value: "" }, "Que lo elija Simbi"), generos.map((g) => el("option", { value: g }, g)))),
+        el("label", {}, "Idioma", el("select", { name: "idioma" }, ["español", "inglés", "portugués", "francés", "italiano"].map((g) => el("option", { value: g }, g[0].toUpperCase() + g.slice(1)))))),
+      el("div", { class: "campo-titulo" }, "Voz"),
+      campoOpciones("voz", [["femenina", "👩 Femenina"], ["masculina", "👨 Masculina"], ["duo", "👫 Dúo"], ["coro", "👥 Con coro"]], "femenina"),
+      el("div", { class: "campo-titulo" }, "Letra"),
+      campoOpciones("modo_letra", [["simbi", "✍️ Que la escriba Simbi"], ["mia", "📝 Tengo mi letra"]], "simbi"),
+      cajaLetra,
+      el("div", { class: "campo-titulo" }, "Duración"),
+      campoOpciones("duracion", [["completa", "Completa (~2-3 min) · cuenta 2"], ["corta", "Corta (~30 s) · cuenta 1"]], "completa"),
+    ], `Canción original con voz cantada. Usa tu cupo de música: te quedan ${quedan("musica", "musica")} esta semana. Tarda hasta 1 minuto y queda en 🎧 Mi música.`, "Crear canción",
+      (f) => {
+        const costo = f.get("duracion") === "corta" ? 1 : 2;
+        if (costo > quedan("musica", "musica")) return alert(`Te quedan ${quedan("musica", "musica")} canciones esta semana (la completa cuenta 2).`);
+        const propia = f.get("modo_letra") === "mia" ? (f.get("letra") || "").trim() : "";
+        if (f.get("modo_letra") === "mia" && !propia) return alert("Escribe tu letra o elige «Que la escriba Simbi».");
+        enviar({ accion: "cancion", params: { descripcion: f.get("descripcion").trim(), estilo: f.get("estilo"), idioma: f.get("idioma"),
+          voz: f.get("voz"), letra: propia, duracion: f.get("duracion") } });
+      });
+    $("dlg-campos").querySelectorAll('input[name="modo_letra"]').forEach((r) =>
+      r.addEventListener("change", () => { cajaLetra.hidden = r.value !== "mia"; letra.required = r.value === "mia"; }));
   } else if (id === "subtitulos") {
     const { campo, obtener } = campoArchivo("video/*", "Video (máx. 3 min)", "video/");
     abrirDialogo("Subtítulos para videos", [
@@ -2333,9 +2364,10 @@ function filaRec(r) {
 $("btn-recs").onclick = () => abrirMisRecordatorios();
 
 function etiquetaAccion(accion, p) {
-  return ({ imagen: "🎨 Imagen: ", video: "🎬 Video IA: ", voz_chirp: "🔊 Voz natural: ", voz_gemini: "🔊 Voz expresiva: ",
-    youtube_mp4: "⬇️ YouTube MP4: ", youtube_mp3: "🎵 YouTube MP3: ", redes_mp4: "📲 Descargar de redes: ", redes_mp3: "🎵 Audio de redes: ", transcribir: "📝 Transcribir: ", video_codigo: "🎞️ Video con código: " })[accion] +
-    (p.texto || p.url || p.archivo || "");
+  return (({ imagen: "🎨 Imagen: ", video: "🎬 Video IA: ", voz_chirp: "🔊 Voz natural: ", voz_gemini: "🔊 Voz expresiva: ",
+    youtube_mp4: "⬇️ YouTube MP4: ", youtube_mp3: "🎵 YouTube MP3: ", redes_mp4: "📲 Descargar de redes: ", redes_mp3: "🎵 Audio de redes: ", transcribir: "📝 Transcribir: ", video_codigo: "🎞️ Video con código: ",
+    cancion: "🎤 Canción: ", musica: "🎵 Música: " })[accion] || "") +
+    (p.texto || p.url || p.archivo || p.descripcion || "");
 }
 
 /* ───────── Móvil ───────── */
