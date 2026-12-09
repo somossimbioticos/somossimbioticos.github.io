@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Asambleas departamentales de Colombia · mapa por departamento, municipio y puesto</title>
+<meta name="description" content="Asambleas departamentales de Colombia: resultados por departamento, municipio y puesto de votación en un mapa.">
+<meta property="og:title" content="Asambleas departamentales de Colombia · mapa por departamento, municipio y puesto">
+<meta property="og:description" content="Asambleas departamentales de Colombia: resultados por departamento, municipio y puesto de votación en un mapa.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://somossimbioticos.github.io/icon-512.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%97%B3%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="../estilo.css">
+<link rel="stylesheet" href="/comun/mapa-movil.css">
+<script src="/comun/bienvenida.js" defer></script>
+</head>
+<body data-cargo="asamblea">
+<header>
+  <div>
+    <p class="ante"><a href="../">Elecciones en Colombia</a> · Elecciones territoriales 2023 · 29 de octubre de 2023</p>
+    <h1>🗂️ Asambleas departamentales de Colombia</h1>
+    <p class="sub" id="sub">Cargando datos…</p>
+  </div>
+  <nav class="cargos" aria-label="Elección"><a href="../presidencia/" data-anio="2026">Presidencia</a><a href="../gobernacion/" data-anio="2023">Gobernación</a><a href="../asamblea/" data-anio="2023" aria-current="page">Asamblea</a><a href="../alcaldia/" data-anio="2023">Alcaldías</a><a href="../concejo/" data-anio="2023">Concejos</a></nav>
+</header>
+
+<div class="filtros" role="group" aria-label="Filtros">
+  <label>Departamento
+    <select id="f-dep"><option value="">Toda Colombia</option></select>
+  </label>
+  <label>Municipio
+    <select id="f-municipio"><option value="">Todos</option></select>
+  </label>
+  <label class="ancho-movil">Colorear el mapa por
+    <select id="f-metrica"></select>
+  </label>
+  <label class="ancho-movil" id="f-cand-caja" hidden>Candidato
+    <select id="f-cand"></select>
+  </label>
+  <div class="grupo" id="f-unidad-caja" hidden>Medir en
+    <span class="seg" id="f-unidad" role="group" aria-label="Medir en"><button type="button" data-v="pct" aria-pressed="true">%</button><button type="button" data-v="votos" aria-pressed="false">N.º de votos</button></span>
+  </div>
+  <label class="check" id="f-ceros-caja" hidden><input type="checkbox" id="f-ceros"> <span>Ocultar puestos sin votos</span></label>
+  <div class="grupo ancho-movil" id="f-nivel-caja">Mapa por
+    <span class="seg" id="f-nivel" role="group" aria-label="Mapa por"></span>
+  </div>
+</div>
+
+<main>
+  <section class="tarjeta" id="mapa-caja" aria-label="Mapa">
+    <div id="mapa"></div>
+    <div id="mapa-msg">Cargando el mapa…</div>
+    <div class="aviso-mapa" id="aviso-mapa" hidden></div>
+    <div class="leyenda" id="leyenda" hidden></div>
+    <div class="tip" id="tip" hidden></div>
+    <div class="ficha" id="ficha" hidden aria-live="polite"></div>
+  </section>
+
+  <div class="lado">
+    <section class="tarjeta" id="puesto" hidden aria-live="polite"></section>
+    <section class="tarjeta" id="resumen" aria-live="polite"></section>
+    <section class="tarjeta" id="cands" hidden></section>
+  </div>
+
+  <section class="tarjeta ancho">
+    <div class="cab-tabla">
+      <div><h2 id="t-titulo">Departamentos</h2><p class="nota" style="margin:0">Toca una fila para verla en el mapa. Ordena tocando cada columna. % sobre los votos válidos.</p></div>
+      <div class="derecha">
+        <span class="seg" id="t-sel" role="group" aria-label="Tabla de"><button type="button" data-v="dep" aria-pressed="true">Departamentos</button><button type="button" data-v="mun" aria-pressed="false">Municipios</button><button type="button" data-v="puesto" aria-pressed="false">Puestos</button></span>
+        <input type="search" id="buscar" placeholder="Buscar…" aria-label="Buscar en la tabla">
+      </div>
+    </div>
+    <div class="tabla-caja"><table class="datos" id="t-datos"></table></div>
+    <p class="nota" id="t-mas" hidden style="margin:8px 0 0"></p>
+  </section>
+</main>
+<footer>
+  Cada departamento elige su asamblea con listas y voto preferente (Bogotá no tiene): en toda Colombia los votos se suman por partido; al elegir un departamento, sus listas y candidatos. Fuente: Registraduría Nacional, t2023_asamblea_puesto.csv (los totales de municipio, departamento y país son la suma de los puestos).
+  Los porcentajes son sobre los votos válidos, que incluyen el voto en blanco. El archivo no indica quiénes resultaron elegidos.
+  Ubicación de los puestos: Divipole 2023 con georreferenciación de la Registraduría (datos.gov.co); los círculos huecos tienen ubicación aproximada (junto a los demás puestos de su zona).
+  Límites: Marco Geoestadístico Nacional del DANE (simplificado).
+</footer>
+<script type="module" src="../app.js"></script>
+</body>
+</html>
