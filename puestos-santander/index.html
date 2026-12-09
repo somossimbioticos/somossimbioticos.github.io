@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Votaciones por puesto de votación · Santander</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%93%8D%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --plano: #f9f9f9; --superficie: #ffffff; --tinta: #191919; --tinta2: #666666; --borde: #e7e7e7; --eje: #c2c2c2;
+    --abelardo: #257de0; --cepeda: #f47230; --paloma: #00b894; --fajardo: #f2a600; --resto: #8c8c8c; --acento: #257de0;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--plano); color: var(--tinta); }
+  header { padding: 14px 20px 10px; background: var(--superficie); border-bottom: 1px solid var(--borde); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: end; }
+  h1 { margin: 0; font-size: 20px; }
+  .sub { margin: 2px 0 0; color: var(--tinta2); font-size: 14px; }
+  header a { font-size: 14px; color: var(--acento); text-decoration: none; }
+  .filtros { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; padding: 10px 20px; background: var(--superficie); border-bottom: 1px solid var(--borde); position: sticky; top: 0; z-index: 5; }
+  .filtros label { display: grid; gap: 3px; font-size: 12px; color: var(--tinta2); }
+  select, input[type=search] { font: inherit; font-size: 14px; padding: 7px 10px; border: 1px solid var(--eje); border-radius: 8px; background: var(--superficie); color: var(--tinta); max-width: 100%; }
+  main { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr); gap: 16px; padding: 16px 20px; max-width: 1500px; margin: 0 auto; }
+  .tarjeta { background: var(--superficie); border: 1px solid var(--borde); border-radius: 12px; padding: 16px; min-width: 0; }
+  .tarjeta h2 { font-size: 16px; margin: 0 0 4px; }
+  .nota { color: var(--tinta2); font-size: 13px; margin: 0 0 12px; }
+  #mapa-caja { position: relative; padding: 0; overflow: hidden; min-height: 620px; }
+  #mapa { position: absolute; inset: 0; }
+  #mapa-msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--tinta2); text-align: center; padding: 20px; }
+  .leyenda { position: absolute; left: 12px; bottom: 24px; background: rgba(255,255,255,.96); border: 1px solid var(--borde); border-radius: 10px; padding: 10px 12px; font-size: 13px; max-width: 250px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .leyenda b { display: block; margin-bottom: 6px; }
+  .ley-fila { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  .ley-fila i { width: 13px; height: 13px; border-radius: 50%; flex: none; }
+  .ley-fila i.hueco { background: #fff !important; border: 2px solid #666; }
+  .ley-pie { color: var(--tinta2); font-size: 12px; margin-top: 6px; border-top: 1px solid var(--borde); padding-top: 6px; }
+  .tip { position: absolute; pointer-events: none; background: var(--superficie); border: 1px solid var(--eje); border-radius: 10px; padding: 10px 12px; font-size: 13px; width: 260px; box-shadow: 0 6px 20px rgba(0,0,0,.15); z-index: 3; }
+  .tip h3 { margin: 0 0 2px; font-size: 14px; }
+  .tip .meta { color: var(--tinta2); font-size: 12px; margin-bottom: 6px; }
+  .tip table { border-collapse: collapse; width: 100%; }
+  .tip td { padding: 1px 0; font-variant-numeric: tabular-nums; }
+  .tip td:last-child { text-align: right; }
+  .punto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+  .lado { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; min-width: 0; }
+  .cifras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .cifra { background: var(--plano); border-radius: 8px; padding: 8px 10px; }
+  .cifra small { display: block; color: var(--tinta2); font-size: 12px; }
+  .cifra b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .barra { display: grid; grid-template-columns: 140px 1fr 64px; align-items: center; gap: 10px; margin: 7px 0; font-size: 14px; }
+  .barra .riel { height: 14px; background: var(--plano); border-radius: 0 4px 4px 0; }
+  .barra .relleno { height: 100%; border-radius: 0 4px 4px 0; min-width: 2px; }
+  .barra .val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .volver { font: inherit; font-size: 13px; background: none; border: 0; color: var(--acento); cursor: pointer; padding: 0; margin-bottom: 8px; }
+  .aviso-aprox { font-size: 12px; color: var(--tinta2); background: var(--plano); border-radius: 8px; padding: 6px 8px; margin-top: 8px; }
+  table.datos { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  table.datos th { text-align: right; font-weight: 600; color: var(--tinta2); font-size: 12px; padding: 6px; border-bottom: 1px solid var(--eje); cursor: pointer; white-space: nowrap; user-select: none; position: sticky; top: 0; background: var(--superficie); }
+  table.datos th:first-child, table.datos td:first-child, table.datos th:nth-child(2), table.datos td:nth-child(2) { text-align: left; }
+  table.datos td { text-align: right; padding: 6px; border-bottom: 1px solid var(--borde); }
+  table.datos tbody tr { cursor: pointer; }
+  table.datos tbody tr:hover, table.datos tbody tr.sel { background: #eef5fd; }
+  .tabla-caja { max-height: 520px; overflow: auto; }
+  .ancho { grid-column: 1 / -1; }
+  .cab-tabla { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  footer { color: var(--tinta2); font-size: 12px; padding: 0 20px 24px; max-width: 1500px; margin: 0 auto; }
+  @media (max-width: 900px) {
+    main { grid-template-columns: minmax(0, 1fr); padding: 12px; } #mapa-caja { min-height: 480px; }
+    .leyenda { font-size: 12px; padding: 8px 10px; left: 8px; bottom: 28px; } .barra { grid-template-columns: 112px 1fr 56px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>📍 Votaciones por puesto de votación · Santander</h1>
+    <p class="sub" id="sub">Cargando datos…</p>
+  </div>
+  <a href="../votos-santander/">🗳️ Ver el mapa por municipio →</a>
+</header>
+
+<div class="filtros" role="group" aria-label="Filtros">
+  <label>Provincia (región)
+    <select id="f-provincia"><option value="">Todo Santander</option></select>
+  </label>
+  <label>Municipio
+    <select id="f-municipio"><option value="">Todos</option></select>
+  </label>
+  <label>Colorear puestos por
+    <select id="f-metrica">
+      <option value="ganador">Quién ganó</option>
+      <option value="abelardo">% Abelardo de la Espriella</option>
+      <option value="cepeda">% Iván Cepeda</option>
+      <option value="paloma">% Paloma Valencia</option>
+      <option value="fajardo">% Sergio Fajardo</option>
+    </select>
+  </label>
+  <label>Tamaño mínimo
+    <select id="f-min">
+      <option value="0">Todos los puestos</option>
+      <option value="500">500+ votantes</option>
+      <option value="2000">2.000+ votantes</option>
+      <option value="5000">5.000+ votantes</option>
+    </select>
+  </label>
+</div>
+
+<main>
+  <section class="tarjeta" id="mapa-caja" aria-label="Mapa de puestos de votación">
+    <div id="mapa"></div>
+    <div id="mapa-msg">Cargando el mapa…</div>
+    <div class="leyenda" id="leyenda" hidden></div>
+    <div class="tip" id="tip" hidden></div>
+  </section>
+
+  <div class="lado">
+    <section class="tarjeta" id="puesto" hidden aria-live="polite"></section>
+    <section class="tarjeta" id="resumen" aria-live="polite"></section>
+  </div>
+
+  <section class="tarjeta ancho">
+    <div class="cab-tabla">
+      <div><h2 id="t-titulo">Puestos de votación</h2><p class="nota" style="margin:0">Toca una fila para ubicar el puesto. Ordena tocando cada columna. % sobre votos válidos.</p></div>
+      <input type="search" id="buscar" placeholder="Buscar puesto…" aria-label="Buscar puesto">
+    </div>
+    <div class="tabla-caja"><table class="datos" id="t-puestos"></table></div>
+  </section>
+</main>
+<footer id="pie"></footer>
+
+<script type="module">
+const CLAVE_URL = "https://ubaxnpleinqeenvkrutk.supabase.co/functions/v1/mapa-config";
+const CAND = [
+  { k: "abelardo", n: "Abelardo de la Espriella", corto: "Abelardo" },
+  { k: "cepeda", n: "Iván Cepeda", corto: "Cepeda" },
+  { k: "paloma", n: "Paloma Valencia", corto: "Paloma" },
+  { k: "fajardo", n: "Sergio Fajardo", corto: "Fajardo" },
+];
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const color = Object.fromEntries([...CAND.map((c) => c.k), "resto"].map((k) => [k, css("--" + k)]));
+const $ = (id) => document.getElementById(id);
+const fmt = new Intl.NumberFormat("es-CO");
+const pct = (x, d = 1) => x.toLocaleString("es-CO", { minimumFractionDigits: d, maximumFractionDigits: d }) + " %";
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const mezcla = (a, b, t) => "#" + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t).toString(16).padStart(2, "0")).join("");
+const rampa = (c) => [mezcla(c, "#ffffff", 0.8), mezcla(c, "#ffffff", 0.5), c, mezcla(c, "#000000", 0.25), mezcla(c, "#000000", 0.5)];
+
+const [{ puestos: P, fuente }, { municipios: MUN }] = await Promise.all([
+  fetch("puestos.json").then((r) => r.json()), fetch("../votos-santander/datos.json").then((r) => r.json())]);
+P.forEach((p, i) => { p.id = i; p.ganador = CAND.reduce((a, b) => (p[b.k] > p[a.k] ? b : a)); });
+const PROVS = [...new Set(MUN.map((m) => m.provincia))].sort((a, b) => a.localeCompare(b, "es"));
+const estado = { provincia: "", municipio: "", metrica: "ganador", min: 0, puesto: null, orden: { k: "votantes", dir: -1 } };
+
+$("sub").textContent = `${fmt.format(P.length)} puestos · ${fmt.format(P.reduce((s, p) => s + p.mesas, 0))} mesas · ${fmt.format(P.reduce((s, p) => s + p.votantes, 0))} votantes`;
+$("pie").textContent = `Fuente: ${fuente}. Totales de municipio y provincia: votos_municipios.xlsx. Ubicación de cada puesto buscada con Google Maps; los círculos huecos tienen ubicación aproximada (cerca de la cabecera municipal).`;
+for (const p of PROVS) $("f-provincia").append(new Option(p, p));
+function llenarMunicipios() {
+  const s = $("f-municipio"); s.length = 1;
+  for (const m of MUN.filter((m) => !estado.provincia || m.provincia === estado.provincia)) s.append(new Option(m.nombre, m.nombre));
+  s.value = estado.municipio;
+}
+llenarMunicipios();
+
+const visibles = () => P.filter((p) => (!estado.provincia || p.provincia === estado.provincia)
+  && (!estado.municipio || p.municipio === estado.municipio) && p.votantes >= estado.min);
+
+/* ───────── Colores ───────── */
+function escala() {
+  if (estado.metrica === "ganador") return null;
+  const vals = P.map((p) => p[estado.metrica]);
+  let lo = Math.floor(Math.min(...vals) / 5) * 5, hi = Math.ceil(Math.max(...vals) / 5) * 5;
+  if (hi === lo) hi = lo + 5;
+  const cortes = [1, 2, 3, 4].map((i) => lo + ((hi - lo) * i) / 5), R = rampa(color[estado.metrica]);
+  return { lo, hi, cortes, R, de: (v) => R[cortes.filter((c) => v >= c).length] };
+}
+const colorDe = (p) => estado._esc ? estado._esc.de(p[estado.metrica]) : color[p.ganador.k];
+function pintarLeyenda() {
+  const L = $("leyenda"), e = estado._esc; L.hidden = false;
+  const tamano = `<div class="ley-pie">Tamaño del círculo = votantes del puesto.<br><span class="ley-fila" style="display:inline-flex"><i class="hueco"></i>Ubicación aproximada</span></div>`;
+  if (!e) {
+    const hay = new Set(visibles().map((p) => p.ganador.k));
+    L.innerHTML = "<b>Ganador en cada puesto</b>" + CAND.map((c) => `<div class="ley-fila"><i style="background:${color[c.k]}"></i><span>${c.n}${hay.has(c.k) ? "" : ' <small style="color:var(--tinta2)">· no gana aquí</small>'}</span></div>`).join("") + tamano;
+  } else {
+    const lim = [e.lo, ...e.cortes, e.hi];
+    L.innerHTML = `<b>${esc($("f-metrica").selectedOptions[0].textContent)}</b>` + e.R.map((c, i) => `<div class="ley-fila"><i style="background:${c}"></i>${pct(lim[i], 0)} – ${pct(lim[i + 1], 0)}</div>`).join("") + tamano;
+  }
+}
+
+/* ───────── Resumen (totales exactos del municipio / provincia / departamento) ───────── */
+function sumar(lista) {
+  const s = { habilitados: 0, votantes: 0, validos: 0, nulos: 0, otros: 0, blanco: 0, abelardo: 0, cepeda: 0, paloma: 0, fajardo: 0, n: lista.length };
+  for (const m of lista) for (const k in s) if (k !== "n") s[k] += m[k];
+  return s;
+}
+function barra(n, c, v, max) {
+  return `<div class="barra"><span><span class="punto" style="background:${c}"></span>${n}</span><div class="riel"><div class="relleno" style="width:${(v / max) * 100}%;background:${c}"></div></div><span class="val">${pct(v)}</span></div>`;
+}
+function pintarResumen() {
+  const lista = MUN.filter((m) => (!estado.provincia || m.provincia === estado.provincia) && (!estado.municipio || m.nombre === estado.municipio));
+  const x = sumar(lista), ps = P.filter((p) => (!estado.provincia || p.provincia === estado.provincia) && (!estado.municipio || p.municipio === estado.municipio));
+  const vals = CAND.map((c) => (x[c.k] / x.validos) * 100), max = Math.max(...vals);
+  const titulo = estado.municipio ? estado.municipio : estado.provincia ? `Provincia ${estado.provincia}` : "Todo Santander";
+  const gan = {}; ps.forEach((p) => gan[p.ganador.k] = (gan[p.ganador.k] || 0) + 1);
+  $("resumen").innerHTML = `${estado.municipio || estado.provincia ? `<button class="volver" id="volver">← ${estado.municipio && estado.provincia ? "Volver a la provincia" : "Volver a todo Santander"}</button>` : ""}
+    <h2>${esc(titulo)}</h2>
+    <p class="nota">${fmt.format(ps.length)} puestos · ganó en más puestos: ${CAND.filter((c) => gan[c.k]).sort((a, b) => gan[b.k] - gan[a.k]).map((c) => `<b>${c.corto}</b> ${gan[c.k]}`).join(" · ")}</p>
+    <div class="cifras">
+      <div class="cifra"><small>Votantes</small><b>${fmt.format(x.votantes)}</b></div>
+      <div class="cifra"><small>Participación</small><b>${pct((x.votantes / x.habilitados) * 100)}</b></div>
+      <div class="cifra"><small>Puestos</small><b>${fmt.format(ps.length)}</b></div>
+    </div>
+    ${CAND.map((c, i) => barra(c.n, color[c.k], vals[i], max)).join("")}
+    ${barra("Otros y en blanco", color.resto, ((x.otros + x.blanco) / x.validos) * 100, max)}
+    <p class="nota" style="margin:8px 0 0">Votos nulos: ${pct((x.nulos / x.votantes) * 100)} de los votantes. Totales exactos del conteo municipal.</p>`;
+  const v = $("volver");
+  if (v) v.onclick = () => { if (estado.municipio) estado.municipio = ""; else estado.provincia = ""; $("f-provincia").value = estado.provincia; llenarMunicipios(); todo(true); };
+}
+function pintarPuesto() {
+  const p = estado.puesto != null ? P[estado.puesto] : null, c = $("puesto");
+  if (!p) { c.hidden = true; return; }
+  const max = Math.max(...CAND.map((x) => p[x.k]));
+  c.hidden = false;
+  c.innerHTML = `<button class="volver" id="cerrar-puesto">✕ Cerrar puesto</button>
+    <h2>📍 ${esc(p.nombre)}</h2>
+    <p class="nota">${esc(p.municipio)} · Provincia ${esc(p.provincia)} · gana <b>${esc(p.ganador.n)}</b></p>
+    <div class="cifras"><div class="cifra"><small>Votantes</small><b>${fmt.format(p.votantes)}</b></div>
+      <div class="cifra"><small>Mesas</small><b>${p.mesas}</b></div>
+      <div class="cifra"><small>Ventaja</small><b>${pct(p.ganador ? p[p.ganador.k] - Math.max(...CAND.filter((x) => x !== p.ganador).map((x) => p[x.k])) : 0)}</b></div></div>
+    ${CAND.map((x) => barra(x.n, color[x.k], p[x.k], max)).join("")}${barra("Otros y en blanco", color.resto, p.resto, max)}
+    ${p.precision === "aproximada" ? '<div class="aviso-aprox">⚠️ Ubicación aproximada: no se encontró el sitio exacto en Google Maps; se muestra cerca de la cabecera municipal.</div>'
+      : p.lugar ? `<div class="aviso-aprox">Ubicado en Google Maps como: ${esc(p.lugar)}</div>` : ""}`;
+  $("cerrar-puesto").onclick = () => { estado.puesto = null; todo(false); };
+}
+
+/* ───────── Tabla ───────── */
+const COLS = [{ k: "nombre", t: "Puesto" }, { k: "municipio", t: "Municipio" }, { k: "mesas", t: "Mesas" }, { k: "votantes", t: "Votantes" },
+  ...CAND.map((c) => ({ k: c.k, t: c.corto })), { k: "resto", t: "Otros+blanco" }, { k: "ganador", t: "Ganador" }];
+function tabla() {
+  const q = $("buscar").value.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  const { k, dir } = estado.orden;
+  const val = (p) => k === "ganador" ? p.ganador.corto : p[k];
+  const filas = visibles().filter((p) => !q || (p.nombre + " " + p.municipio).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").includes(q))
+    .sort((a, b) => { const A = val(a), B = val(b); return (typeof A === "string" ? A.localeCompare(B, "es") : A - B) * dir; });
+  $("t-titulo").textContent = `Puestos de votación (${fmt.format(filas.length)})`;
+  $("t-puestos").innerHTML = `<thead><tr>${COLS.map((c) => `<th data-k="${c.k}" aria-sort="${c.k === k ? (dir > 0 ? "ascending" : "descending") : "none"}">${c.t}${c.k === k ? (dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead><tbody>` +
+    filas.map((p) => `<tr data-id="${p.id}" class="${estado.puesto === p.id ? "sel" : ""}"><td>${p.precision === "aproximada" ? "◌ " : ""}${esc(p.nombre)}</td><td>${esc(p.municipio)}</td><td>${p.mesas}</td><td>${fmt.format(p.votantes)}</td>${CAND.map((c) => `<td>${pct(p[c.k])}</td>`).join("")}<td>${pct(p.resto)}</td><td style="text-align:left;white-space:nowrap"><span class="punto" style="background:${color[p.ganador.k]}"></span>${p.ganador.corto}</td></tr>`).join("") + "</tbody>";
+  $("t-puestos").querySelectorAll("th").forEach((th) => th.onclick = () => {
+    const nk = th.dataset.k; estado.orden = { k: nk, dir: estado.orden.k === nk ? -estado.orden.dir : (["nombre", "municipio", "ganador"].includes(nk) ? 1 : -1) }; tabla();
+  });
+  $("t-puestos").querySelectorAll("tbody tr").forEach((tr) => tr.onclick = () => elegir(+tr.dataset.id, true));
+}
+$("buscar").oninput = tabla;
+
+/* ───────── Mapa ───────── */
+let mapa = null, capaMun = null, capaP = null;
+const radio = (v) => 3 + Math.sqrt(v) / 9;     // área ∝ votantes
+function estiloPuesto(f) {
+  const p = P[f.getProperty("id")], vis = (!estado.provincia || p.provincia === estado.provincia) && (!estado.municipio || p.municipio === estado.municipio) && p.votantes >= estado.min;
+  if (!vis) return { visible: false };
+  const sel = estado.puesto === p.id, hov = estado._hover === p.id, c = colorDe(p), aprox = p.precision === "aproximada";
+  return { icon: { path: google.maps.SymbolPath.CIRCLE, scale: radio(p.votantes) + (sel ? 2 : 0), fillColor: aprox ? "#ffffff" : c, fillOpacity: aprox ? 0.9 : 0.85,
+    strokeColor: sel || hov ? "#191919" : aprox ? c : "#ffffff", strokeWeight: sel ? 3 : hov || aprox ? 2 : 1 }, zIndex: sel || hov ? 1e6 : 1e5 - p.votantes, cursor: "pointer" };
+}
+function estiloMun(f) {
+  const m = f.getProperty("m"), activo = (!estado.provincia || m.provincia === estado.provincia) && (!estado.municipio || m.nombre === estado.municipio);
+  return { fillColor: "#191919", fillOpacity: activo ? 0.03 : 0.12, strokeColor: activo && estado.municipio ? "#191919" : "#8c8c8c", strokeWeight: activo && estado.municipio ? 2 : 0.8, clickable: false };
+}
+function tip(e, p) {
+  const t = $("tip"), caja = $("mapa-caja").getBoundingClientRect();
+  t.innerHTML = `<h3>${esc(p.nombre)}</h3><div class="meta">${esc(p.municipio)} · ${fmt.format(p.votantes)} votantes · ${p.mesas} mesas${p.precision === "aproximada" ? " · ubicación aproximada" : ""}</div>
+    <table>${CAND.map((c) => `<tr><td><span class="punto" style="background:${color[c.k]}"></span>${c.n}</td><td><b>${pct(p[c.k])}</b></td></tr>`).join("")}
+    <tr><td><span class="punto" style="background:${color.resto}"></span>Otros y en blanco</td><td><b>${pct(p.resto)}</b></td></tr></table>`;
+  t.hidden = false;
+  const x = e.domEvent.clientX - caja.left, y = e.domEvent.clientY - caja.top;
+  t.style.left = Math.min(x + 16, caja.width - t.offsetWidth - 8) + "px";
+  t.style.top = (y + t.offsetHeight + 20 > caja.height ? y - t.offsetHeight - 12 : y + 16) + "px";
+}
+function encuadrar() {
+  if (!mapa) return;
+  const b = new google.maps.LatLngBounds();
+  if (estado.puesto != null) { const p = P[estado.puesto]; mapa.panTo({ lat: p.lat, lng: p.lng }); if (mapa.getZoom() < 14) mapa.setZoom(15); return; }
+  const ps = visibles(); (ps.length ? ps : P).forEach((p) => b.extend({ lat: p.lat, lng: p.lng }));
+  mapa.fitBounds(b, 40);
+}
+async function iniciarMapa() {
+  let clave;
+  try { clave = (await (await fetch(CLAVE_URL, { cache: "no-store" })).json()).clave; if (!clave) throw 0; }
+  catch { $("mapa-msg").textContent = "No se pudo cargar el mapa (clave no disponible). La tabla y el resumen sí funcionan."; return; }
+  window.gm_authFailure = () => { $("mapa-msg").hidden = false; $("mapa-msg").textContent = "Google Maps rechazó la clave."; };
+  await new Promise((ok, mal) => {
+    window.__mapaListo = ok;
+    const s = document.createElement("script");
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(clave)}&v=weekly&language=es&region=CO&callback=__mapaListo`;
+    s.async = true; s.onerror = mal; document.head.append(s);
+  });
+  mapa = new google.maps.Map($("mapa"), { center: { lat: 6.9, lng: -73.4 }, zoom: 8, mapTypeControl: true, streetViewControl: false, clickableIcons: false,
+    mapTypeControlOptions: { mapTypeIds: ["roadmap", "hybrid"] },
+    styles: [{ featureType: "poi", stylers: [{ visibility: "off" }] }, { featureType: "transit", stylers: [{ visibility: "off" }] }] });
+  $("mapa-msg").hidden = true;
+  capaMun = new google.maps.Data({ map: mapa });
+  capaMun.addGeoJson({ type: "FeatureCollection", features: MUN.map((m) => ({ type: "Feature", properties: { m }, geometry: { type: "MultiPolygon", coordinates: m.geometria } })) });
+  capaMun.setStyle(estiloMun);
+  capaP = new google.maps.Data({ map: mapa });
+  capaP.addGeoJson({ type: "FeatureCollection", features: P.map((p) => ({ type: "Feature", properties: { id: p.id }, geometry: { type: "Point", coordinates: [p.lng, p.lat] } })) });
+  capaP.setStyle(estiloPuesto);
+  capaP.addListener("mouseover", (e) => { estado._hover = e.feature.getProperty("id"); capaP.overrideStyle(e.feature, estiloPuesto(e.feature)); tip(e, P[estado._hover]); });
+  capaP.addListener("mousemove", (e) => tip(e, P[e.feature.getProperty("id")]));
+  capaP.addListener("mouseout", (e) => { estado._hover = null; capaP.revertStyle(e.feature); $("tip").hidden = true; });
+  capaP.addListener("click", (e) => elegir(e.feature.getProperty("id"), false));
+  encuadrar();
+}
+function elegir(id, mover) {
+  estado.puesto = estado.puesto === id ? null : id;
+  todo(false);
+  if (mover && estado.puesto != null) { encuadrar(); $("mapa-caja").scrollIntoView({ behavior: "smooth", block: "start" }); }
+  else if (estado.puesto != null) $("puesto").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+/* ───────── Filtros ───────── */
+$("f-provincia").onchange = (e) => { estado.provincia = e.target.value; estado.municipio = ""; estado.puesto = null; llenarMunicipios(); todo(true); };
+$("f-municipio").onchange = (e) => {
+  estado.municipio = e.target.value; estado.puesto = null;
+  todo(true);
+};
+$("f-metrica").onchange = (e) => { estado.metrica = e.target.value; todo(false); };
+$("f-min").onchange = (e) => { estado.min = +e.target.value; todo(false); };
+function todo(mover) {
+  estado._esc = escala();
+  pintarLeyenda(); pintarResumen(); pintarPuesto(); tabla();
+  if (capaP) { capaP.setStyle(estiloPuesto); capaMun.setStyle(estiloMun); }
+  if (mover) encuadrar();
+}
+todo(false);
+iniciarMapa();
+</script>
+</body>
+</html>
