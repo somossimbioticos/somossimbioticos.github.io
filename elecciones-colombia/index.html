@@ -29,6 +29,7 @@
   .presi-et { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; background: rgba(255,255,255,.18); padding: 3px 9px; border-radius: 999px; }
   .presi h2 { margin: 6px 0 2px; font-size: 23px; }
   .presi p { margin: 0; font-size: 14.5px; opacity: .92; }
+  .presi-bts { display: flex; flex-wrap: wrap; gap: 10px; }
   .presi-bt { display: inline-flex; align-items: center; gap: 8px; background: #fff; color: #191919; text-decoration: none; font-weight: 700; font-size: 16px; padding: 13px 20px; border-radius: 12px;
     box-shadow: 0 3px 10px rgba(0,0,0,.2); transition: transform .15s, box-shadow .15s; }
   .presi-bt:hover, .presi-bt:focus-visible { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(0,0,0,.28); outline: none; }
@@ -38,7 +39,7 @@
   @media (max-width: 600px) {
     .portada { padding: 16px 14px 84px; }
     .presi { padding: 16px; } .presi h2 { font-size: 19px; }
-    .presi-bt { flex: 1 1 100%; justify-content: center; }
+    .presi-bts { width: 100%; } .presi-bt { flex: 1 1 100%; justify-content: center; }
     .cartas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .carta { padding: 14px; } .carta h2 { font-size: 17px; } .carta p { font-size: 13.5px; }
   }
@@ -52,8 +53,11 @@
 <div class="portada">
   <section class="presi" aria-label="Elecciones presidenciales">
     <div><span class="presi-et">Lo más reciente</span><h2>🇨🇴 Presidenciales 2026</h2>
-      <p>Más votado: <b>Abelardo De La Espriella</b> · 43,7 % · 23.978.304 votantes en 14.438 puestos (con el exterior)</p></div>
-    <a class="presi-bt" href="presidencia/">🗺️ Ver el mapa presidencial <span class="fl">→</span></a>
+      <p>Busca tu puesto y mira los votos de cada candidato. Más votado: <b>Abelardo De La Espriella</b> · 43,7 % · 23.978.304 votantes en 14.438 puestos (con el exterior)</p></div>
+    <div class="presi-bts">
+      <a class="presi-bt" href="presidencia/">🗺️ Por municipio <span class="fl">→</span></a>
+      <a class="presi-bt" href="presidencia/#n=puesto">📍 Por puesto de votación <span class="fl">→</span></a>
+    </div>
   </section>
   <h2 class="seccion">Territoriales 2023 · elige un cargo</h2>
   <p class="nota" style="margin:2px 0 0">29 de octubre de 2023 · 12.922 puestos de votación</p>

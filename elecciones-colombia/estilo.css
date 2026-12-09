@@ -120,3 +120,24 @@ h2 .donde { font-size: 13px; font-weight: 400; color: var(--tinta2); }
   .cargos a { font-size: 12.5px; padding: 7px 3px; }
   #f-dep, #f-municipio { max-width: none; }
 }
+/* Buscador de puestos */
+.buscador { position: relative; display: grid; gap: 3px; font-size: 12px; color: var(--tinta2); }
+.buscador input { width: 300px; border-color: var(--tinta); }
+#b-lista { position: absolute; top: 100%; left: 0; z-index: 30; width: max(100%, 420px); max-width: calc(100vw - 24px); max-height: min(380px, 60vh); overflow: auto;
+  margin: 4px 0 0; padding: 4px; list-style: none; background: #fff; border: 1px solid var(--eje); border-radius: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.18); }
+#b-lista li { padding: 7px 9px; border-radius: 7px; cursor: pointer; font-size: 14px; color: var(--tinta); line-height: 1.3; }
+#b-lista li small { display: block; color: var(--tinta2); font-size: 12px; margin-top: 1px; }
+#b-lista li:hover, #b-lista li.activo { background: #eef5fd; }
+#b-lista li.vacio { cursor: default; color: var(--tinta2); }
+/* Detalle del puesto */
+.datos-puesto { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--borde); font-size: 13.5px; }
+.datos-puesto small { display: block; color: var(--tinta2); font-size: 12px; }
+.datos-puesto b { font-variant-numeric: tabular-nums; }
+.enlace { color: var(--acento); font-size: 13.5px; font-weight: 600; }
+.boton-sec { font: inherit; font-size: 13.5px; font-weight: 600; background: var(--superficie); color: var(--tinta); border: 1px solid var(--tinta); border-radius: 8px; padding: 7px 11px; cursor: pointer; white-space: nowrap; }
+.boton-sec:hover { background: var(--tinta); color: #fff; }
+@media (max-width: 900px) {
+  .buscador input { width: 100%; }
+  #b-lista { width: 100%; }
+  .cab-tabla .derecha { width: 100%; } .cab-tabla .derecha input { flex: 1; min-width: 0; }
+}

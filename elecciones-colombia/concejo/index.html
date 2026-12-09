@@ -26,6 +26,10 @@
 </header>
 
 <div class="filtros" role="group" aria-label="Filtros">
+  <div class="buscador ancho-movil"><label for="b-puesto">🔎 Buscar puesto de votación</label>
+    <input type="search" id="b-puesto" placeholder="Nombre del puesto, barrio o municipio…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="b-lista" aria-autocomplete="list">
+    <ul id="b-lista" role="listbox" aria-label="Resultados" hidden></ul>
+  </div>
   <label>Departamento
     <select id="f-dep"><option value="">Toda Colombia</option></select>
   </label>
@@ -69,6 +73,7 @@
       <div class="derecha">
         <span class="seg" id="t-sel" role="group" aria-label="Tabla de"><button type="button" data-v="dep" aria-pressed="true">Departamentos</button><button type="button" data-v="mun" aria-pressed="false">Municipios</button><button type="button" data-v="puesto" aria-pressed="false">Puestos</button></span>
         <input type="search" id="buscar" placeholder="Buscar…" aria-label="Buscar en la tabla">
+        <button type="button" class="boton-sec" id="t-csv" title="Descarga todas las filas de la tabla (con los votos de cada candidato) en un archivo que abre Excel">⬇ Descargar Excel</button>
       </div>
     </div>
     <div class="tabla-caja"><table class="datos" id="t-datos"></table></div>

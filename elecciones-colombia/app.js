@@ -35,13 +35,13 @@ const PART = D.partidos, CONT = D.contiendas;                  // CONT[c] = {a: 
 const C_DE_AREA = new Map(CONT.map((x, c) => [x.a, c]));
 const UD = GEO.deps.map((d, i) => ({ n: d.n, cod: d.c, i, tipo: "dep", geo: geoDe(d.geo), ms: [], activo: false }));
 const UM = GEO.muns.map((m, i) => ({ n: m.n, cod: m.c, d: m.d, i, tipo: "mun", geo: geoDe(m.geo), ps: [], activo: false }));
-const P = BASE.puestos.map(([n, m, z, co, lat, lng, pr, mesas, hab], i) => {
+const P = BASE.puestos.map(([n, m, z, co, lat, lng, pr, mesas, hab, dir, cod], i) => {
   const e = D.est[i];
-  return { n, m, z, co: co >= 0 ? BASE.comunas[co] : "", lat, lng, pr, mesas, hab, i, tipo: "puesto", sd: !e, c: e ? e[0] : null,
+  return { n, m, z, co: co >= 0 ? BASE.comunas[co] : "", lat, lng, pr, mesas, hab, dir: dir || "", cod: cod || "", i, tipo: "puesto", sd: !e, c: e ? e[0] : null,
     vot: e ? e[1] : 0, val: e ? e[2] : 0, bl: e ? e[3] : 0, nul: e ? e[4] : 0, nm: e ? e[5] : 0, v: e ? e.slice(6) : [] };
 });
 const MT = D.munTot || {};                                      // municipios cuyos puestos no cuadran: total municipal oficial
-P.forEach((p) => { if (!p.sd || MT[p.m]) UM[p.m].ps.push(p); });
+P.forEach((p) => { if (!p.sd || MT[p.m]) { UM[p.m].ps.push(p); p.en = true; } });
 function sumar(lista) {
   const cs = new Set(lista.filter((x) => !x.sd).map((x) => x.c)), c = cs.size === 1 ? [...cs][0] : null;
   const u = { hab: 0, mesas: 0, vot: 0, val: 0, bl: 0, nul: 0, nm: 0, np: 0, c };
@@ -88,6 +88,7 @@ const estado = { dep: null, municipio: null, puesto: null, fichaU: null, metrica
   else if (m?.activo) { estado.municipio = m.i; estado.dep = m.d; }
   else if (m && UD[m.d].activo) estado.dep = m.d;
   else if (d?.activo) estado.dep = d.i;
+  if (["dep", "mun", "puesto"].includes(h.get("n"))) estado.nivel = estado.tabla = h.get("n");
 }
 const enMun = () => estado.municipio != null;
 const enDep = () => estado.dep != null;
@@ -269,7 +270,7 @@ function puestosVisibles() {
 function nivelVisto() {
   if (enMun()) return "puesto";
   if (enDep()) return estado.nivel === "puesto" ? "puesto" : "mun";
-  return estado.nivel === "dep" ? "dep" : "mun";
+  return estado.nivel === "dep" ? "dep" : estado.nivel === "puesto" ? "puesto" : "mun";
 }
 const NOMBRE_NIVEL = { dep: "departamento", mun: "municipio", puesto: "puesto" };
 const unidadesMapa = () => ({ puesto: puestosVisibles, mun: munVisibles, dep: depVisibles })[nivelVisto()]();
@@ -361,8 +362,8 @@ function pintarResumen() {
   else { const cs = contiendasEn(); linea = `${fmt.format(cs.length)} ${CUERPO} · ${fmt.format(new Set(cs.flatMap((x) => x.o.map((o) => o[1]))).size)} partidos y movimientos con lista`; }
   const ganPorPartido = !PRES && !CORP && A.c == null;
   const ext = PRES && !ud && EXT?.activo ? `<p class="nota" style="margin:8px 0 0">Incluye el exterior: ${fmt.format(EXT.vot)} votantes en ${fmt.format(EXT.ms.length)} países (no salen en el mapa; míralos eligiendo «Exterior» en Departamento).</p>` : "";
-  const otroNivel = !um && (ud ? (nv === "puesto" ? ["mun", "Ver el mapa por municipio"] : ["puesto", `Ver los ${fmt.format(lista.length ? ud.ms.reduce((s, m) => s + m.ps.length, 0) : 0)} puestos en el mapa`])
-    : nv === "dep" ? ["mun", "Ver el mapa por municipio"] : ["dep", "Ver el mapa por departamento"]);
+  const nPts = (ud ? ud.ms : UM.filter((u) => u.activo)).reduce((s, m) => s + m.ps.filter((p) => p.lat != null).length, 0);
+  const otroNivel = !um && (nv === "puesto" ? ["mun", "Ver el mapa por municipio"] : ["puesto", `📍 Ver los ${fmt.format(nPts)} puestos de votación en el mapa`]);
   const solo = um && ud.ms.length === 1;
   $("resumen").innerHTML = `${um && !solo ? `<button class="volver" id="volver">← Volver a ${esc(ud.n)}</button>` : ud ? `<button class="volver" id="volver">← Volver a toda Colombia</button>` : ""}
     <h2>${esc(titulo)}${um && um.n !== ud.n ? `<small class="donde"> · ${esc(ud.n)}</small>` : ""}</h2>
@@ -448,16 +449,20 @@ function pintarPuesto() {
     caja.innerHTML = `<button class="volver" id="cerrar-puesto">✕ Cerrar puesto</button><h2>📍 ${esc(p.n)}</h2><p class="nota">${esc(um.n)} · ${esc(UD[um.d].n)} · zona ${esc(p.z)}</p>
       <div class="aviso-aprox">La Registraduría no publicó los votos de este puesto para el concejo. Mira el total del municipio.</div>`;
   } else {
-    const g = opciones(p)[0];
+    const g = opciones(p)[0], dato = (t, v) => `<div><small>${t}</small><b>${v}</b></div>`;
     caja.innerHTML = `<button class="volver" id="cerrar-puesto">✕ Cerrar puesto</button>
       <h2>📍 ${esc(p.n)}</h2>
-      <p class="nota">${esc(um.n)} · ${esc(UD[um.d].n)}${p.co ? " · " + esc(p.co) : ""} · zona ${esc(p.z)} · ${CORP ? "lista más votada" : "ganó"} <b>${esc(g.n)}</b></p>
+      <p class="nota" style="margin-bottom:4px">${esc(lugarDe(um))}${p.co ? " · " + esc(p.co) : ""} · zona ${esc(p.z)}</p>
+      ${p.dir ? `<p class="nota" style="margin-bottom:4px">📌 ${esc(p.dir)}</p>` : ""}
+      <p class="nota">${CORP ? "Lista más votada" : "Ganó en este puesto"}: <b>${esc(g.n)}</b> con ${pct((g.votos / (p.val || 1)) * 100)} (${fmt.format(g.votos)} votos)</p>
       ${foco([p], p)}
       <div class="cifras"><div class="cifra"><small>Votantes</small><b>${fmt.format(p.vot)}</b></div>
         <div class="cifra"><small>Participación</small><b>${p.hab ? pct((p.vot / p.hab) * 100) : "–"}</b></div>
         <div class="cifra"><small>Mesas</small><b>${p.mesas}</b></div></div>
-      ${barrasDe(p, 9)}
-      <p class="nota" style="margin:8px 0 0">${fmt.format(p.hab)} habilitados · nulos ${pct((p.nul / p.vot) * 100)} · no marcadas ${pct((p.nm / p.vot) * 100)}</p>
+      <h3 class="h3">${PRES ? "Votos de cada candidato" : CORP ? "Votos por lista" : "Votos de cada candidato"} (% de los válidos)</h3>
+      ${barrasDe(p, 20)}
+      <div class="datos-puesto">${dato("Habilitados", fmt.format(p.hab))}${dato("Votantes", fmt.format(p.vot))}${dato("Votos válidos", fmt.format(p.val))}${dato("En blanco", `${fmt.format(p.bl)} · ${pct((p.bl / (p.val || 1)) * 100)}`)}${dato("Nulos", `${fmt.format(p.nul)} · ${pct((p.nul / (p.vot || 1)) * 100)}`)}${dato("No marcadas", `${fmt.format(p.nm)} · ${pct((p.nm / (p.vot || 1)) * 100)}`)}${p.cod ? dato("Código del puesto", esc(p.cod)) : ""}</div>
+      ${p.lat != null && p.pr === "e" ? `<p style="margin:10px 0 0"><a class="enlace" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}" target="_blank" rel="noopener">Ver el sitio en Google Maps ↗</a></p>` : ""}
       ${AVISO[p.pr] && um.d !== EXT?.i ? `<div class="aviso-aprox">${AVISO[p.pr]}</div>` : ""}`;
   }
   $("cerrar-puesto").onclick = () => { estado.puesto = null; todo(false); };
@@ -489,7 +494,7 @@ function pintarFicha() {
       : u.tipo === "mun" ? `<div style="display:flex;gap:8px"><button class="ficha-mas oscuro" type="button" id="ficha-entrar">Ver sus ${u.ps.length} puestos</button><button class="ficha-mas" type="button" id="ficha-detalle">Detalle ↓</button></div>`
       : `<button class="ficha-mas" type="button" id="ficha-detalle">Ver detalle completo ↓</button>`;
     f.innerHTML = `<div class="ficha-cab"><h3>${p ? "📍 " : ""}${esc(u.n)}</h3>${cerrar}</div>
-      <p class="meta">${lugar} · ${fmt.format(u.vot)} votantes · particip. ${u.hab ? pct((u.vot / u.hab) * 100) : "–"}${p && p.pr === "a" ? " · ubicación aproximada" : ""}</p>${dest}
+      <p class="meta">${lugar} · ${fmt.format(u.vot)} votantes · particip. ${u.hab ? pct((u.vot / u.hab) * 100) : "–"}${p && p.pr === "a" ? " · ubicación aproximada" : ""}</p>${p?.dir ? `<p class="meta">📌 ${esc(p.dir)}</p>` : ""}${dest}
       <div class="apilada" role="img" aria-label="Reparto de los votos válidos">${partes.filter((o) => o.v >= 0.2).map((o) => `<i style="flex:${o.v} 0 0;background:${o.c}"></i>`).join("")}</div>
       <div class="ficha-vals">${partes.map((o) => `<span><span class="punto" style="background:${o.c}"></span>${esc(o.n.length > 22 ? o.n.slice(0, 21) + "…" : o.n)} <b>${pct(o.v)}</b> <small>(${fmt.format(o.x)})</small></span>`).join("")}</div>
       ${botones}`;
@@ -532,16 +537,19 @@ function celda(u, k) {
   if (k === "mp") return valor(u, estado.metrica);
   return valor(u, k);
 }
+function filasTabla(modo) {
+  const filas0 = { dep: depVisibles, mun: munVisibles, puesto: puestosVisibles }[modo]();
+  const q = llano($("buscar").value.trim()).split(/\s+/).filter(Boolean);
+  const texto = (u) => llano(u.tipo === "dep" ? u.n : u.tipo === "mun" ? u.n + " " + UD[u.d].n : `${u.n} ${u.co} ${UM[u.m].n} ${u.dir}`);
+  return filas0.filter((u) => !oculto(u)).filter((u) => !q.length || q.every((x) => texto(u).includes(x)))
+    .sort((a, b) => { const A = celda(a, estado.orden.k), B = celda(b, estado.orden.k); return (typeof A === "string" ? A.localeCompare(B, "es") : (A ?? -1) - (B ?? -1)) * estado.orden.dir; });
+}
 function tabla() {
   const modos = modosTabla();
   if (!modos.includes(estado.tabla)) estado.tabla = enDep() ? "mun" : "dep";
-  const modo = enMun() ? "puesto" : estado.tabla;
-  const filas0 = { dep: depVisibles, mun: munVisibles, puesto: puestosVisibles }[modo]();
-  const q = llano($("buscar").value.trim()), cols = columnas(modo);
+  const modo = enMun() ? "puesto" : estado.tabla, cols = columnas(modo);
   if (!cols.some((c) => c.k === estado.orden.k)) estado.orden = { k: "vot", dir: -1 };
-  const texto = (u) => u.tipo === "dep" ? u.n : u.tipo === "mun" ? u.n + " " + UD[u.d].n : u.n + " " + u.co + " " + UM[u.m].n;
-  const filas = filas0.filter((u) => !oculto(u)).filter((u) => !q || llano(texto(u)).includes(q))
-    .sort((a, b) => { const A = celda(a, estado.orden.k), B = celda(b, estado.orden.k); return (typeof A === "string" ? A.localeCompare(B, "es") : (A ?? -1) - (B ?? -1)) * estado.orden.dir; });
+  const filas = filasTabla(modo);
   const ver = filas.slice(0, MAX_FILAS);
   const ext = enDep() && UD[estado.dep] === EXT;
   $("t-titulo").textContent = { dep: `Departamentos (${filas.length})`, mun: `${ext ? "Países" : "Municipios"} (${fmt.format(filas.length)})`, puesto: `${ext ? "Consulados" : "Puestos de votación"} (${fmt.format(filas.length)})` }[modo];
@@ -577,17 +585,93 @@ function tabla() {
 $("buscar").oninput = tabla;
 $("t-sel").querySelectorAll("button").forEach((b) => (b.onclick = () => { estado.tabla = b.dataset.v; tabla(); }));
 
+/* ───────── Buscador de puestos (y municipios) ───────── */
+const lugarDe = (um) => (um.n === UD[um.d].n ? um.n : `${um.n} · ${UD[um.d].n}`);       // «Bogotá D.C.» una sola vez
+let _idx = null;
+const indice = () => _idx || (_idx = P.map((p) => (p.en ? llano(`${p.n} ${p.co} ${UM[p.m].n} ${UD[UM[p.m].d].n} ${p.dir}`) : null)));
+function buscar(q) {
+  const ts = llano(q).split(/\s+/).filter(Boolean), q0 = ts.join(" ");
+  if (!ts.length) return [];
+  const ok = (t) => ts.every((x) => t.includes(x)), empieza = (t) => (llano(t).startsWith(q0) ? 1 : 0);
+  const muns = UM.filter((u) => u.activo && ok(llano(u.n + " " + UD[u.d].n))).sort((a, b) => empieza(b.n) - empieza(a.n) || b.hab - a.hab).slice(0, 3);
+  const idx = indice(), ps = [], enNombre = (p) => (ok(llano(p.n)) ? 1 : 0);          // primero los que lo tienen en el nombre; luego los más grandes
+  for (let i = 0; i < P.length; i++) if (idx[i] && ok(idx[i])) ps.push(P[i]);
+  ps.sort((a, b) => enNombre(b) - enNombre(a) || b.hab - a.hab);
+  return [...muns.map((u) => ({ tipo: "mun", u })), ...ps.slice(0, 14 - muns.length).map((u) => ({ tipo: "puesto", u }))];
+}
+const bq = $("b-puesto"), bl = $("b-lista");
+let bRes = [], bSel = -1;
+function pintarBusqueda() {
+  const q = bq.value.trim();
+  bRes = q.length >= 2 ? buscar(q) : [];
+  bl.hidden = q.length < 2; bq.setAttribute("aria-expanded", String(!bl.hidden));
+  bl.innerHTML = bRes.length ? bRes.map((r, k) => `<li role="option" data-k="${k}" class="${k === bSel ? "activo" : ""}" aria-selected="${k === bSel}">${r.tipo === "mun"
+    ? `🏙️ <b>${esc(r.u.n)}</b><small>${r.u.n === UD[r.u.d].n ? "" : esc(UD[r.u.d].n) + " · "}municipio · ${fmt.format(r.u.ps.length)} puestos</small>`
+    : `📍 <b>${esc(r.u.n)}</b><small>${esc(lugarDe(UM[r.u.m]))}${r.u.co ? " · " + esc(r.u.co) : ""}${r.u.dir ? " · " + esc(r.u.dir) : ""}</small>`}</li>`).join("")
+    : `<li class="vacio">No encontré puestos con «${esc(q)}». Prueba con otra palabra del nombre o el municipio.</li>`;
+  bl.querySelectorAll("li[data-k]").forEach((li) => { li.onpointerdown = (e) => e.preventDefault(); li.onclick = () => elegirBusqueda(+li.dataset.k); });
+}
+function elegirBusqueda(k) {
+  const r = bRes[k];
+  if (!r) return;
+  bq.value = ""; bl.hidden = true; bSel = -1; bq.setAttribute("aria-expanded", "false"); bq.blur();
+  if (r.tipo === "mun") entrarMunicipio(r.u.i, true, true);
+  else irAPuesto(r.u.i);
+}
+function irAPuesto(i) {
+  const p = P[i];
+  estado.dep = UM[p.m].d; estado.municipio = p.m; estado.puesto = i; estado.fichaU = null; estado.candTodos = false;
+  cargarCand(estado.dep); ajustarMetrica(); todo(true); centrarPuesto();
+  $("mapa-caja").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+bq.oninput = () => { bSel = -1; pintarBusqueda(); };
+bq.onfocus = () => { if (bq.value.trim().length >= 2) pintarBusqueda(); };
+bq.onblur = () => setTimeout(() => { bl.hidden = true; bq.setAttribute("aria-expanded", "false"); }, 200);
+bq.onkeydown = (e) => {
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); bSel = Math.max(0, Math.min(bRes.length - 1, bSel + (e.key === "ArrowDown" ? 1 : -1))); pintarBusqueda(); }
+  else if (e.key === "Enter") { e.preventDefault(); elegirBusqueda(bSel >= 0 ? bSel : 0); }
+  else if (e.key === "Escape") { bl.hidden = true; bq.setAttribute("aria-expanded", "false"); }
+};
+
+/* ───────── Descargar la tabla (CSV que abre Excel: «;» y coma decimal) ───────── */
+function descargar() {
+  const modo = enMun() ? "puesto" : estado.tabla, filas = filasTabla(modo), A = alcance(), uno = A.c != null;
+  const ops = uno ? CONT[A.c].o.map(([nom, pj], j) => ({ j, n: nom || PART[pj][1] })) : [];
+  const extra = esOpcion(estado.metrica) && (!uno || estado.metrica === "cand");
+  const dec = (x) => (x == null || !isFinite(x) ? "" : x.toFixed(2).replace(".", ","));
+  const cab = [...({ puesto: ["Departamento", "Municipio", "Comuna o localidad", "Zona", "Puesto", "Dirección", "Código", "Mesas"], mun: ["Departamento", "Municipio", "Puestos", "Mesas"], dep: ["Departamento", "Puestos", "Mesas"] })[modo],
+    "Habilitados", "Votantes", "Participación (%)", "Votos válidos", "Votos en blanco", "Nulos", "No marcados",
+    ...(uno ? ops.flatMap((o) => [`${o.n} (votos)`, `${o.n} (%)`]) : [CORP ? "Lista más votada" : "Ganador", "Votos del ganador", "% del ganador"]),
+    ...(extra ? [`${nombreOpcion()} (votos)`, `${nombreOpcion()} (%)`] : [])];
+  const lineas = filas.map((u) => {
+    const lugar = { puesto: () => [UD[UM[u.m].d].n, UM[u.m].n, u.co, u.z, u.n, u.dir, u.cod, u.mesas], mun: () => [UD[u.d].n, u.n, u.ps.length, u.mesas], dep: () => [u.n, u.np, u.mesas] }[modo]();
+    if (u.sd) return [...lugar, u.hab, "", "", "", "", "", ""];
+    const g = u.val ? opciones(u)[0] : null;
+    return [...lugar, u.hab, u.vot, dec(u.hab ? (u.vot / u.hab) * 100 : null), u.val, u.bl, u.nul, u.nm,
+      ...(uno ? ops.flatMap((o) => [u.v[o.j], dec(u.val ? (u.v[o.j] / u.val) * 100 : null)]) : [g?.n ?? "", g?.votos ?? "", dec(g && u.val ? (g.votos / u.val) * 100 : null)]),
+      ...(extra ? [votosDe(u, estado.metrica) ?? "", dec(valor(u, estado.metrica))] : [])];
+  });
+  const celdaCSV = (x) => { const t = String(x ?? ""); return /[";\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  const texto = "\ufeff" + [cab, ...lineas].map((r) => r.map(celdaCSV).join(";")).join("\r\n");
+  const nombre = `${CARGO}-${ANIO}-${llano(nombreAlcance()).replace(/[^a-z0-9]+/g, "-")}-${{ puesto: "puestos", mun: "municipios", dep: "departamentos" }[modo]}.csv`;
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([texto], { type: "text/csv;charset=utf-8" })); a.download = nombre;
+  document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+$("t-csv").onclick = descargar;
+
 /* ───────── Mapa ───────── */
-let mapa = null, capaDep = null, capaMun = null, capaP = null, _capaPDe = undefined;
-let _zoomR = 1;                                                                  // de lejos los círculos se achican (ciudades con cientos de puestos)
-const radio = (v) => Math.max(MOVIL.matches ? 4 : 3.5, ((MOVIL.matches ? 4.5 : 3) + Math.sqrt(v) / 9) * _zoomR);   // área ∝ votantes
-function estiloPuesto(f) {
-  const p = P[f.getProperty("i")];
-  if (nivelVisto() !== "puesto" || (enMun() ? p.m !== estado.municipio : UM[p.m].d !== estado.dep) || oculto(p)) return { visible: false };
+let mapa = null, capaDep = null, capaMun = null, capaP = null;
+let _zoom = 6;                                                                   // de lejos los círculos se achican (ciudades con cientos de puestos)
+function radio(v) {                                                               // área ∝ votantes
+  const f = Math.min(1, Math.max(0.2, 2 ** (_zoom - 12))), piso = _zoom < 7 ? 1.7 : _zoom < 9 ? 2.6 : MOVIL.matches ? 4 : 3.5;
+  return Math.max(piso, ((MOVIL.matches ? 4.5 : 3) + Math.sqrt(v) / 9) * f);
+}
+function puntoDe(p) {                                                             // cómo se dibuja un puesto (null = no se ve)
+  if ((enMun() ? p.m !== estado.municipio : enDep() && UM[p.m].d !== estado.dep) || oculto(p)) return null;
   const sel = estado.puesto === p.i, hov = estado._hoverP === p.i, c = colorUnidad(p), aprox = p.pr === "a", cero = esCero(p), sd = p.sd;
-  return { icon: { path: google.maps.SymbolPath.CIRCLE, scale: radio(p.vot || p.hab * 0.5) + (sel ? 2 : 0), fillColor: aprox || cero ? "#ffffff" : c, fillOpacity: cero || sd ? 1 : aprox ? 0.9 : 0.88,
-    strokeColor: sel || hov ? "#191919" : cero || sd ? "#7a7a7a" : aprox ? c : "#ffffff", strokeWeight: sel ? 3 : hov || aprox ? 2 : cero ? 1.5 : 1 },
-    zIndex: sel || hov ? 1e6 : (cero || sd ? 0 : 1e5) - p.vot, cursor: "pointer" };
+  const r = radio(p.vot || p.hab * 0.5) + (sel ? 2 : 0);
+  return { r, arriba: sel || hov, abajo: cero || sd, relleno: aprox || cero ? "#ffffff" : c, opac: cero || sd ? 1 : aprox ? 0.9 : 0.88,
+    borde: sel || hov ? "#191919" : cero || sd ? "#7a7a7a" : aprox ? c : "#ffffff", grosor: sel ? 3 : hov || aprox ? 2 : cero ? 1.5 : r < 2.7 ? 0.5 : 1 };
 }
 const hoverM = (u) => estado._hoverM === u.i || (estado.fichaU?.tipo === "mun" && estado.fichaU.i === u.i);
 function estiloMun(f) {
@@ -608,7 +692,7 @@ function estiloDep(f) {
     if (u.i === estado.dep) return { fillOpacity: 0, strokeColor: "#191919", strokeWeight: 2.5, clickable: false, zIndex: 5 };
     return { fillColor: "#191919", fillOpacity: 0.07, strokeColor: "#9a9a9a", strokeWeight: 0.8, zIndex: 1, cursor: u.activo ? "pointer" : "default" };
   }
-  if (nv === "mun") return { fillOpacity: 0, strokeColor: "#3d3d3d", strokeWeight: 1.1, clickable: false, zIndex: 5 };
+  if (nv === "mun" || nv === "puesto") return { fillOpacity: 0, strokeColor: "#3d3d3d", strokeWeight: nv === "puesto" ? 0.8 : 1.1, clickable: false, zIndex: 5 };
   if (!u.activo) return { fillColor: "#d9d9d9", fillOpacity: 0.55, strokeColor: "#bdbdbd", strokeWeight: 0.6, cursor: "default" };
   const hov = estado._hoverD === u.i || (estado.fichaU?.tipo === "dep" && estado.fichaU.i === u.i), cero = esCero(u);
   if (oculto(u)) return { fillColor: "#191919", fillOpacity: 0.04, strokeColor: "#b5b5b5", strokeWeight: 0.6, cursor: "pointer" };
@@ -627,7 +711,7 @@ function tip(e, u) {
       ? `<div class="dest">${esc(nombreOpcion())}: ${vo == null ? "no se presentó aquí" : vo === 0 ? "<b>0 votos</b> (ninguno aquí)" : `<b>${fmt.format(vo)} votos</b> · ${pct(valor(u, estado.metrica))}`}</div>`
       : `<div class="dest">${esc(etiqueta())}: <b>${pct(valor(u, estado.metrica))}</b></div>`;
     const resto = ops.slice(5).reduce((s, o) => s + o.votos, 0);
-    const lugar = u.tipo === "puesto" ? `${esc(UM[u.m].n)}${u.co ? " · " + esc(u.co) : ""} · ${u.mesas} ${u.mesas === 1 ? "mesa" : "mesas"} · ` : u.tipo === "mun" ? esc(UD[u.d].n) + " · " : `${u.ms.length} municipios · `;
+    const lugar = u.tipo === "puesto" ? `${esc(UM[u.m].n)}${enDep() || UM[u.m].n === UD[UM[u.m].d].n ? "" : " (" + esc(UD[UM[u.m].d].n) + ")"}${u.co ? " · " + esc(u.co) : ""} · ${u.mesas} ${u.mesas === 1 ? "mesa" : "mesas"} · ` : u.tipo === "mun" ? esc(UD[u.d].n) + " · " : `${u.ms.length} municipios · `;
     t.innerHTML = `<h3>${esc(u.n)}</h3><div class="meta">${lugar}${fmt.format(u.vot)} votantes · particip. ${u.hab ? pct((u.vot / u.hab) * 100) : "–"}${u.pr === "a" ? " · ubicación aproximada" : ""}</div>${dest}
       <table>${ops.slice(0, 5).map((o) => `<tr><td><span class="punto" style="background:${colorDe(o, u)}"></span>${esc(o.n)}${o.sub && !CORP ? `<br><small style="margin-left:15px">${esc(o.sub)}</small>` : ""}</td><td><b>${pct((o.votos / val) * 100)}</b><small> ${fmt.format(o.votos)}</small></td></tr>`).join("")}
       ${resto ? `<tr><td><span class="punto" style="background:${GRIS}"></span>Otros (${ops.length - 5})</td><td><b>${pct((resto / val) * 100)}</b><small> ${fmt.format(resto)}</small></td></tr>` : ""}
@@ -661,13 +745,74 @@ function encuadrar() {
     if (w <= d.clientWidth * 1.03 && h <= d.clientHeight * 1.03) { mapa.setCenter(b.getCenter()); mapa.setZoom(z + 1); }
   });
 }
-function capaPuestos() {                                         // los puntos se crean solo para el departamento que se mira
-  if (!capaP || _capaPDe === estado.dep) return;
-  _capaPDe = estado.dep;
-  capaP.forEach((f) => capaP.remove(f));
-  if (!enDep()) return;
-  capaP.addGeoJson({ type: "FeatureCollection", features: UD[estado.dep].ms.flatMap((m) => m.ps).filter((p) => p.lat != null)
-    .map((p) => ({ type: "Feature", properties: { i: p.i }, geometry: { type: "Point", coordinates: [p.lng, p.lat] } })) });
+/* Los puestos se dibujan en un lienzo propio (no en google.maps.Data): 14 mil círculos en milisegundos.
+   El clic y el «pasar por encima» se resuelven por distancia al centro de cada círculo. */
+function crearCapaPuestos() {
+  const PTS = P.filter((p) => p.en && p.lat != null).sort((a, b) => b.vot - a.vot);   // los grandes primero (quedan debajo)
+  const WX = new Float64Array(P.length), WY = new Float64Array(P.length);              // coordenadas «de mundo» (Mercator, 0–256)
+  PTS.forEach((p) => { WX[p.i] = ((p.lng + 180) / 360) * 256; const s = Math.sin((p.lat * Math.PI) / 180); WY[p.i] = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256; });
+  const A = new google.maps.LatLng(0, -74), B = new google.maps.LatLng(0, -64);
+  class Capa extends google.maps.OverlayView {
+    constructor() {
+      super();
+      this.cv = document.createElement("canvas"); this.cv.style.cssText = "position:absolute;left:0;top:0;pointer-events:none";
+      this.ctx = this.cv.getContext("2d"); this.orden = []; this.rad = []; this._raf = 0;
+    }
+    onAdd() { this.getPanes().overlayMouseTarget.appendChild(this.cv); }
+    onRemove() { this.cv.remove(); }
+    draw() { this.pintar(); }
+    marco() {                                                     // de coordenadas de mundo a píxeles del contenedor
+      const pr = this.getProjection();
+      if (!pr) return null;
+      const a = pr.fromLatLngToContainerPixel(A), b = pr.fromLatLngToContainerPixel(B);
+      if (!a || !b) return null;
+      const k = (b.x - a.x) / ((10 / 360) * 256), ax = (106 / 360) * 256;   // lng −74 → x de mundo = 106/360·256
+      return { pr, k, x0: a.x - ax * k, y0: a.y - 128 * k };
+    }
+    pedir() { if (!this._raf) this._raf = requestAnimationFrame(() => { this._raf = 0; this.pintar(); }); }
+    pintar() {
+      const m = this.marco();
+      if (!m) return;
+      const div = mapa.getDiv(), W = div.clientWidth, H = div.clientHeight, mg = 0.35, dpr = Math.min(2, window.devicePixelRatio || 1);
+      const L = -W * mg, T = -H * mg, CW = W * (1 + 2 * mg), CH = H * (1 + 2 * mg);
+      const d = m.pr.fromLatLngToDivPixel(A), c = m.pr.fromLatLngToContainerPixel(A);   // del contenedor al panel que se mueve con el mapa
+      const cv = this.cv, ctx = this.ctx;
+      cv.style.left = `${d.x - c.x + L}px`; cv.style.top = `${d.y - c.y + T}px`; cv.style.width = `${CW}px`; cv.style.height = `${CH}px`;
+      const w = Math.round(CW * dpr), h = Math.round(CH * dpr);
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
+      this.orden = []; this.rad = [];
+      if (nivelVisto() !== "puesto") return;
+      ctx.setTransform(dpr, 0, 0, dpr, -L * dpr, -T * dpr);
+      const capas = [[], [], []];
+      for (const p of PTS) {
+        const x = m.x0 + WX[p.i] * m.k, y = m.y0 + WY[p.i] * m.k;
+        if (x < L - 30 || y < T - 30 || x > L + CW + 30 || y > T + CH + 30) continue;
+        const e = puntoDe(p);
+        if (e) capas[e.arriba ? 2 : e.abajo ? 0 : 1].push([p.i, x, y, e]);
+      }
+      for (const capa of capas) for (const [i, x, y, e] of capa) {
+        ctx.beginPath(); ctx.arc(x, y, e.r, 0, 2 * Math.PI);
+        ctx.globalAlpha = e.opac; ctx.fillStyle = e.relleno; ctx.fill();
+        ctx.globalAlpha = 1; ctx.lineWidth = e.grosor; ctx.strokeStyle = e.borde; ctx.stroke();
+        this.orden.push(i); this.rad.push(e.r + e.grosor / 2);
+      }
+    }
+    bajo(latLng) {                                                // el puesto que está bajo el puntero (el de más arriba)
+      if (!this.orden.length || !latLng) return null;
+      const m = this.marco();
+      if (!m) return null;
+      const q = m.pr.fromLatLngToContainerPixel(latLng), extra = TACTIL.matches ? 8 : 1.5;
+      for (let j = this.orden.length - 1; j >= 0; j--) {
+        const i = this.orden[j], dx = m.x0 + WX[i] * m.k - q.x, dy = m.y0 + WY[i] * m.k - q.y, r = this.rad[j] + extra;
+        if (dx * dx + dy * dy <= r * r) return i;
+      }
+      return null;
+    }
+  }
+  const capa = new Capa();
+  capa.setMap(mapa);
+  return capa;
 }
 function avisoMapa() {
   const a = $("aviso-mapa"), ext = enDep() && UD[estado.dep] === EXT;
@@ -698,47 +843,62 @@ async function iniciarMapa() {
   capaDep = new google.maps.Data({ map: mapa });
   capaDep.addGeoJson({ type: "FeatureCollection", features: UD.filter((u) => u.geo.length).map((u) => ({ type: "Feature", properties: { i: u.i }, geometry: { type: "MultiPolygon", coordinates: u.geo } })) });
   capaDep.setStyle(estiloDep);
-  capaP = new google.maps.Data({ map: mapa });
-  capaP.setStyle(estiloPuesto);
-  mapa.addListener("zoom_changed", () => {
-    const f = Math.min(1, Math.max(0.35, 2 ** (mapa.getZoom() - 12)));
-    if (Math.abs(f - _zoomR) > 0.04) { _zoomR = f; if (nivelVisto() === "puesto") capaP.setStyle(estiloPuesto); }
-  });
+  capaP = crearCapaPuestos();
+  _zoom = mapa.getZoom() ?? 6;
+  mapa.addListener("zoom_changed", () => { _zoom = mapa.getZoom(); capaP.pedir(); });
+  mapa.addListener("idle", () => capaP.pedir());
   PC = pantallaCompleta(mapa, $("mapa-caja"), (si) => { if (!si && !MOVIL.matches) estado.fichaU = null; todo(false); });
   const sinTip = () => TACTIL.matches;
+  let _evP = null;
+  const clicPuesto = (e) => {                                     // true si el clic cayó en un puesto (y ya se atendió)
+    if (_evP && e.domEvent === _evP) return true;
+    const i = capaP.bajo(e.latLng);
+    if (i == null) return false;
+    _evP = e.domEvent; elegir(i, false); return true;
+  };
+  const moverPuesto = (e) => {                                    // true si el puntero está sobre un puesto
+    if (sinTip()) return false;
+    const i = capaP.bajo(e.latLng);
+    if (i !== estado._hoverP) { estado._hoverP = i; capaP.pedir(); if (i == null) $("tip").hidden = true; }
+    if (i != null) tip(e, P[i]);
+    return i != null;
+  };
+  mapa.addListener("mousemove", moverPuesto);
+  mapa.addListener("click", clicPuesto);
+  mapa.addListener("mouseout", () => { if (estado._hoverP != null) { estado._hoverP = null; capaP.pedir(); $("tip").hidden = true; } });
   capaMun.addListener("mouseover", (e) => {
     if (sinTip()) return;
+    if (moverPuesto(e)) return;
     const u = UM[e.feature.getProperty("i")];
     if (!u.activo) { tip(e, u); return; }
     if (enMun() || nivelVisto() === "puesto") return;
     estado._hoverM = u.i; capaMun.overrideStyle(e.feature, estiloMun(e.feature)); tip(e, u);
   });
-  capaMun.addListener("mousemove", (e) => { const u = UM[e.feature.getProperty("i")]; if (!sinTip() && (!u.activo || (!enMun() && nivelVisto() === "mun"))) tip(e, u); });
+  capaMun.addListener("mousemove", (e) => { if (moverPuesto(e)) return; const u = UM[e.feature.getProperty("i")]; if (!sinTip() && (!u.activo || (!enMun() && nivelVisto() === "mun"))) tip(e, u); else if (nivelVisto() === "puesto") $("tip").hidden = true; });
   capaMun.addListener("mouseout", (e) => { estado._hoverM = null; capaMun.revertStyle(e.feature); $("tip").hidden = true; });
   capaMun.addListener("click", (e) => {
+    if (clicPuesto(e)) return;
     const u = UM[e.feature.getProperty("i")];
     if (!u.activo || u.i === estado.municipio) return;
     if (FICHA() && !enMun() && nivelVisto() === "mun") { estado.fichaU = estado.fichaU?.tipo === "mun" && estado.fichaU.i === u.i ? null : { tipo: "mun", i: u.i }; estado.puesto = null; todo(false); }
     else entrarMunicipio(u.i, true);
   });
   capaDep.addListener("mouseover", (e) => {
+    if (moverPuesto(e)) return;
     const u = UD[e.feature.getProperty("i")];
     if (sinTip() || enDep() || nivelVisto() !== "dep") return;
     estado._hoverD = u.i; capaDep.overrideStyle(e.feature, estiloDep(e.feature)); tip(e, u);
   });
-  capaDep.addListener("mousemove", (e) => { if (!sinTip() && !enDep() && nivelVisto() === "dep") tip(e, UD[e.feature.getProperty("i")]); });
+  capaDep.addListener("mousemove", (e) => { if (moverPuesto(e)) return; if (!sinTip() && !enDep() && nivelVisto() === "dep") tip(e, UD[e.feature.getProperty("i")]); });
   capaDep.addListener("mouseout", (e) => { estado._hoverD = null; capaDep.revertStyle(e.feature); $("tip").hidden = true; });
   capaDep.addListener("click", (e) => {
+    if (clicPuesto(e)) return;
     const u = UD[e.feature.getProperty("i")];
     if (!u.activo || u.i === estado.dep) return;
     if (FICHA() && !enDep()) { estado.fichaU = estado.fichaU?.tipo === "dep" && estado.fichaU.i === u.i ? null : { tipo: "dep", i: u.i }; estado.puesto = null; todo(false); }
     else entrarDep(u.i, true);
   });
-  capaP.addListener("mouseover", (e) => { if (sinTip()) return; estado._hoverP = e.feature.getProperty("i"); capaP.overrideStyle(e.feature, estiloPuesto(e.feature)); tip(e, P[estado._hoverP]); });
-  capaP.addListener("mousemove", (e) => !sinTip() && tip(e, P[e.feature.getProperty("i")]));
-  capaP.addListener("mouseout", (e) => { estado._hoverP = null; capaP.revertStyle(e.feature); $("tip").hidden = true; });
-  capaP.addListener("click", (e) => elegir(e.feature.getProperty("i"), false));
-  capaPuestos(); avisoMapa();
+  avisoMapa();
   encuadrar();
   if (estado.puesto != null) centrarPuesto();
 }
@@ -772,7 +932,7 @@ function entrarMunicipio(i, mover, desdeTabla) {
   if (desdeTabla) $("mapa-caja").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 function salirMunicipio() { estado.municipio = null; estado.puesto = null; estado.fichaU = null; ajustarMetrica(); todo(true); }
-function salirDep() { estado.dep = null; estado.municipio = null; estado.puesto = null; estado.fichaU = null; estado.candBusca = ""; if (estado.nivel === "puesto") estado.nivel = "mun"; ajustarMetrica(); todo(true); }
+function salirDep() { estado.dep = null; estado.municipio = null; estado.puesto = null; estado.fichaU = null; estado.candBusca = ""; ajustarMetrica(); todo(true); }
 function ajustarMetrica() {
   colores();
   const ahora = alcance().c;
@@ -786,6 +946,7 @@ function ajustarMetrica() {
 }
 function ponerNivel(v, sinPintar) {
   estado.nivel = v; estado.fichaU = null;
+  if (modosTabla().includes(v)) estado.tabla = v;
   if (!sinPintar) todo(false);
 }
 
@@ -821,9 +982,10 @@ function llenarMetricas() {
   sc.value = estado.cand ?? "";
 }
 function llenarNivel() {
-  const caja = $("f-nivel-caja"), s = $("f-nivel"), ops = enMun() || (enDep() && UD[estado.dep] === EXT) ? [] : enDep() ? [["mun", "Municipio"], ["puesto", "Puesto de votación"]] : [["dep", "Departamento"], ["mun", "Municipio"]];
+  const pv = MOVIL.matches && !enDep() ? "Puesto" : "Puesto de votación";
+  const caja = $("f-nivel-caja"), s = $("f-nivel"), ops = enMun() || (enDep() && UD[estado.dep] === EXT) ? [] : enDep() ? [["mun", "Municipio"], ["puesto", pv]] : [["dep", "Departamento"], ["mun", "Municipio"], ["puesto", pv]];
   caja.hidden = !ops.length;
-  const clave = ops.map((o) => o[0]).join();
+  const clave = ops.map((o) => o.join(":")).join();
   if (s.dataset.clave !== clave) { s.dataset.clave = clave; s.innerHTML = ops.map(([v, t]) => `<button type="button" data-v="${v}">${t}</button>`).join(""); s.querySelectorAll("button").forEach((b) => (b.onclick = () => ponerNivel(b.dataset.v))); }
   const nv = nivelVisto();
   s.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === nv)));
@@ -839,6 +1001,7 @@ function escribirHash() {
   const h = new URLSearchParams();
   if (estado.dep != null) h.set("d", estado.dep);
   if (enMun()) h.set("m", estado.municipio);
+  else if (estado.nivel !== "mun") h.set("n", estado.nivel);
   const base = h.toString();
   if (estado.puesto != null) h.set("p", estado.puesto);
   const s = h.toString();
@@ -854,7 +1017,7 @@ function todo(mover) {
   $("f-ceros").checked = estado.ocultarCeros;
   estado._esc = escala(unidadesMapa());
   pintarLeyenda(); pintarResumen(); pintarPuesto(); pintarCands(); pintarFicha(); tabla(); escribirHash(); avisoMapa();
-  if (capaP) { capaPuestos(); capaP.setStyle(estiloPuesto); capaMun.setStyle(estiloMun); capaDep.setStyle(estiloDep); }
+  if (capaP) { capaP.pedir(); capaMun.setStyle(estiloMun); capaDep.setStyle(estiloDep); }
   if (mover) encuadrar();
   PC?.actualizar();
 }
