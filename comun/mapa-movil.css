@@ -1,6 +1,19 @@
 /* Mapas de Santander en el CELULAR (pantallas de hasta 900 px): el mapa manda.
-   En computador estas reglas no aplican y todo queda como estaba. */
+   En computador estas reglas no aplican y todo queda como estaba (salvo en pantalla completa, ver abajo). */
 .ficha { display: none; }
+/* Partes de la ficha (en el celular y en pantalla completa) */
+.ficha-cab { display: flex; align-items: flex-start; gap: 8px; }
+.ficha-cab h3 { margin: 0; font-size: 15px; line-height: 1.25; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ficha-x { border: 0; background: none; font-size: 22px; line-height: 1; color: var(--tinta2, #666); padding: 0 4px; margin: -4px -6px 0 0; cursor: pointer; }
+.ficha .meta { color: var(--tinta2, #666); font-size: 12px; margin: 2px 0 0; }
+.apilada { display: flex; gap: 2px; height: 10px; margin: 8px 0 6px; }
+.apilada i { display: block; height: 100%; min-width: 2px; }
+.apilada i:first-child { border-radius: 4px 0 0 4px; }
+.apilada i:last-child { border-radius: 0 4px 4px 0; }
+.ficha-vals { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.ficha-vals > span { white-space: nowrap; }
+.ficha-mas { display: block; width: 100%; margin-top: 8px; font: inherit; font-size: 13px; font-weight: 600; background: var(--plano, #f5f5f5);
+  border: 1px solid var(--borde, #e7e7e7); border-radius: 8px; padding: 7px; color: var(--tinta, #191919); cursor: pointer; }
 
 @media (max-width: 900px) {
   header { padding: 10px 14px 8px; }
@@ -40,16 +53,26 @@
   /* Ficha que aparece al tocar un municipio o un puesto: abajo del mapa, sin tapar el resto */
   .ficha { display: block; position: absolute; left: 8px; right: 8px; bottom: 24px; z-index: 4; background: var(--superficie, #fff);
     border: 1px solid var(--borde, #e7e7e7); border-radius: 12px; padding: 10px 12px 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); font-size: 13px; }
-  .ficha-cab { display: flex; align-items: flex-start; gap: 8px; }
-  .ficha-cab h3 { margin: 0; font-size: 15px; line-height: 1.25; flex: 1; min-width: 0; overflow-wrap: anywhere; }
-  .ficha-x { border: 0; background: none; font-size: 22px; line-height: 1; color: var(--tinta2, #666); padding: 0 4px; margin: -4px -6px 0 0; cursor: pointer; }
-  .ficha .meta { color: var(--tinta2, #666); font-size: 12px; margin: 2px 0 0; }
-  .apilada { display: flex; gap: 2px; height: 10px; margin: 8px 0 6px; }
-  .apilada i { display: block; height: 100%; min-width: 2px; }
-  .apilada i:first-child { border-radius: 4px 0 0 4px; }
-  .apilada i:last-child { border-radius: 0 4px 4px 0; }
-  .ficha-vals { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-  .ficha-vals > span { white-space: nowrap; }
-  .ficha-mas { display: block; width: 100%; margin-top: 8px; font: inherit; font-size: 13px; font-weight: 600; background: var(--plano, #f5f5f5);
-    border: 1px solid var(--borde, #e7e7e7); border-radius: 8px; padding: 7px; color: var(--tinta, #191919); cursor: pointer; }
+}
+
+/* ───── Pantalla completa (comun/completa.js): toda la caja del mapa, con leyenda, recuadro y ficha ───── */
+#mapa-caja.completa { position: fixed !important; inset: 0 !important; z-index: 10000; width: auto !important; height: auto !important;
+  min-height: 0 !important; max-height: none !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; background: #fff; }
+html.con-completa, html.con-completa body { overflow: hidden !important; }
+.pc-boton { width: 40px; height: 40px; margin: 10px; padding: 0; border: 0; border-radius: 2px; background: #fff; box-shadow: rgba(0, 0, 0, .3) 0 1px 4px -1px;
+  display: grid; place-items: center; cursor: pointer; }
+.pc-boton svg { width: 24px; height: 24px; fill: none; stroke: #666; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.pc-boton:hover svg { stroke: #191919; }
+.pc-volver { margin: 10px; padding: 8px 14px; border: 0; border-radius: 999px; background: #fff; color: #191919; font: 600 14px system-ui, sans-serif;
+  box-shadow: rgba(0, 0, 0, .3) 0 1px 4px -1px; cursor: pointer; max-width: 60vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-volver[hidden] { display: none !important; }
+/* Computador en pantalla completa: la ficha a la derecha, debajo del botón; la leyenda sigue abajo a la izquierda */
+#mapa-caja.completa .ficha { display: block; position: absolute; z-index: 4; top: 60px; right: 10px; width: min(390px, calc(100% - 20px));
+  max-height: calc(100% - 170px); overflow: auto; background: var(--superficie, #fff); border: 1px solid var(--borde, #e7e7e7); border-radius: 12px;
+  padding: 10px 12px 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); font-size: 13px; }
+#mapa-caja.completa .ficha[hidden] { display: none !important; }
+@media (max-width: 900px) {
+  /* Celular en pantalla completa: la ficha abajo como siempre y la leyenda arriba, para que se vean las dos */
+  #mapa-caja.completa .ficha { top: auto; right: 8px; left: 8px; bottom: 24px; width: auto; max-height: 55%; }
+  #mapa-caja.completa.con-ficha .leyenda { display: block !important; top: 58px; bottom: auto !important; }
 }

@@ -8,7 +8,11 @@ const DEP = CARGO === "gobernacion" || CARGO === "asamblea";      // candidatos 
 const CORP = CARGO === "asamblea" || CARGO === "concejo";          // corporaciones: listas de partido + voto preferente
 const SLOT = ["#257de0", "#f47230", "#00b894", "#f2a600"], GRIS = "#8c8c8c", CBLANCO = "#cfcfcf", VIOLETA = "#6a4ce2", SIN = "#e9e9e9", BLANCO0 = "#ffffff";
 const $ = (id) => document.getElementById(id);
+import { pantallaCompleta } from "/comun/completa.js";
 const MOVIL = matchMedia("(max-width: 900px)"), TACTIL = matchMedia("(hover: none)");
+let PC = null;                                                  // pantalla completa (comun/completa.js)
+const FICHA = () => MOVIL.matches || !!PC?.activa();            // la ficha sale en el celular y en pantalla completa
+const irA = (el) => (PC ? PC.ir(el) : el.scrollIntoView({ behavior: "smooth", block: "start" }));
 const fmt = new Intl.NumberFormat("es-CO");
 const pct = (x, d = 1) => (x == null || !isFinite(x) ? "–" : x.toLocaleString("es-CO", { minimumFractionDigits: d, maximumFractionDigits: d }) + " %");
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -379,7 +383,7 @@ function pintarPuesto() {
 /* ───────── Ficha del celular (abajo del mapa) ───────── */
 function pintarFicha() {
   const f = $("ficha"), p = estado.puesto != null ? P[estado.puesto] : null, um = !p && estado.fichaMun != null ? UM[estado.fichaMun] : null;
-  const u = p || um, ver = MOVIL.matches && !!u;
+  const u = p || um, ver = FICHA() && !!u;
   f.hidden = !ver; $("mapa-caja").classList.toggle("con-ficha", ver);
   if (!ver) return;
   const ops = opciones(u), val = u.val || 1;
@@ -399,8 +403,8 @@ function pintarFicha() {
       : `<button class="ficha-mas" type="button" id="ficha-detalle">Ver detalle completo ↓</button>`}`;
   f.querySelector(".ficha-x").onclick = () => { estado.puesto = null; estado.fichaMun = null; todo(false); };
   $("ficha-detalle").onclick = () => {
-    if (um) { entrarMunicipio(um.i, false); setTimeout(() => $("resumen").scrollIntoView({ behavior: "smooth", block: "start" }), 50); }
-    else $("puesto").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (um) { entrarMunicipio(um.i, false); setTimeout(() => irA($("resumen")), 50); }
+    else irA($("puesto"));
   };
   if (um) $("ficha-entrar").onclick = () => entrarMunicipio(um.i, true);
 }
@@ -530,7 +534,7 @@ async function iniciarMapa() {
     s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(clave)}&v=weekly&language=es&region=CO&callback=__mapaListo`;
     s.async = true; s.onerror = mal; document.head.append(s);
   });
-  mapa = new google.maps.Map($("mapa"), { center: { lat: 6.9, lng: -73.4 }, zoom: 8, mapTypeControl: true, streetViewControl: false, clickableIcons: false,
+  mapa = new google.maps.Map($("mapa"), { center: { lat: 6.9, lng: -73.4 }, zoom: 8, mapTypeControl: true, streetViewControl: false, fullscreenControl: false, clickableIcons: false,
     ...(MOVIL.matches ? { gestureHandling: "greedy", cameraControl: false, zoomControl: false } : {}),
     mapTypeControlOptions: { mapTypeIds: ["roadmap", "hybrid"] },
     styles: [{ featureType: "poi", stylers: [{ visibility: "off" }] }, { featureType: "transit", stylers: [{ visibility: "off" }] }] });
@@ -546,12 +550,13 @@ async function iniciarMapa() {
   capaMun.addListener("mouseout", (e) => { estado._hoverM = null; capaMun.revertStyle(e.feature); $("tip").hidden = true; });
   capaMun.addListener("click", (e) => {
     const i = e.feature.getProperty("i");
-    if (MOVIL.matches && !local() && estado.nivel === "mun") { estado.fichaMun = estado.fichaMun === i ? null : i; estado.puesto = null; todo(false); }
+    if (FICHA() && !local() && estado.nivel === "mun") { estado.fichaMun = estado.fichaMun === i ? null : i; estado.puesto = null; todo(false); }
     else entrarMunicipio(i, true);
   });
   capaP = new google.maps.Data({ map: mapa });
   capaP.addGeoJson({ type: "FeatureCollection", features: P.map((p) => ({ type: "Feature", properties: { i: p.i }, geometry: { type: "Point", coordinates: [p.lng, p.lat] } })) });
   capaP.setStyle(estiloPuesto);
+  PC = pantallaCompleta(mapa, $("mapa-caja"), (si) => { if (!si && !MOVIL.matches) estado.fichaMun = null; todo(false); });
   capaP.addListener("mouseover", (e) => { if (TACTIL.matches) return; estado._hoverP = e.feature.getProperty("i"); capaP.overrideStyle(e.feature, estiloPuesto(e.feature)); tip(e, P[estado._hoverP]); });
   capaP.addListener("mousemove", (e) => !TACTIL.matches && tip(e, P[e.feature.getProperty("i")]));
   capaP.addListener("mouseout", (e) => { estado._hoverP = null; capaP.revertStyle(e.feature); $("tip").hidden = true; });
@@ -571,8 +576,8 @@ function elegir(i, desdeTabla) {
   estado.puesto = estado.puesto === i ? null : i; estado.fichaMun = null;
   if (estado.puesto != null && !local() && desdeTabla) { estado.municipio = P[i].m; $("f-municipio").value = String(estado.municipio); ajustarMetrica(); }
   todo(false);
-  if (desdeTabla && estado.puesto != null) { centrarPuesto(); $("mapa-caja").scrollIntoView({ behavior: "smooth", block: MOVIL.matches ? "center" : "start" }); }
-  else if (estado.puesto != null && !MOVIL.matches) $("puesto").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (desdeTabla && estado.puesto != null) { centrarPuesto(); if (!PC?.activa()) $("mapa-caja").scrollIntoView({ behavior: "smooth", block: MOVIL.matches ? "center" : "start" }); }
+  else if (estado.puesto != null && !FICHA()) $("puesto").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 function entrarMunicipio(i, mover, desdeTabla) {
   estado.municipio = i; estado.puesto = null; estado.fichaMun = null; estado.candTodos = false;
@@ -661,6 +666,7 @@ function todo(mover) {
   pintarLeyenda(); pintarResumen(); pintarPuesto(); pintarCands(); pintarFicha(); tabla(); escribirHash();
   if (capaP) { capaP.setStyle(estiloPuesto); capaMun.setStyle(estiloMun); }
   if (mover) encuadrar();
+  PC?.actualizar();
 }
 MOVIL.addEventListener("change", () => todo(false));
 $("sub").textContent = `${fmt.format(P.length)} puestos · ${fmt.format(TOTAL.mesas)} mesas · ${fmt.format(TOTAL.hab)} habilitados · ${fmt.format(TOTAL.vot)} votantes (${pct((TOTAL.vot / TOTAL.hab) * 100)})`;

@@ -34,7 +34,7 @@
   .ley-fila i { width: 13px; height: 13px; border-radius: 50%; flex: none; }
   .ley-fila i.hueco { background: #fff !important; border: 2px solid #666; }
   .ley-pie { color: var(--tinta2); font-size: 12px; margin-top: 6px; border-top: 1px solid var(--borde); padding-top: 6px; }
-  .tip { position: absolute; pointer-events: none; background: var(--superficie); border: 1px solid var(--eje); border-radius: 10px; padding: 10px 12px; font-size: 13px; width: 260px; box-shadow: 0 6px 20px rgba(0,0,0,.15); z-index: 3; }
+  .tip { position: absolute; pointer-events: none; background: var(--superficie); border: 1px solid var(--eje); border-radius: 10px; padding: 10px 12px; font-size: 13px; width: 290px; box-shadow: 0 6px 20px rgba(0,0,0,.15); z-index: 3; }
   .tip h3 { margin: 0 0 2px; font-size: 14px; }
   .tip .meta { color: var(--tinta2); font-size: 12px; margin-bottom: 6px; }
   .tip table { border-collapse: collapse; width: 100%; }
@@ -46,7 +46,18 @@
   .cifra { background: var(--plano); border-radius: 8px; padding: 8px 10px; }
   .cifra small { display: block; color: var(--tinta2); font-size: 12px; }
   .cifra b { font-size: 18px; font-variant-numeric: tabular-nums; }
-  .barra { display: grid; grid-template-columns: 140px 1fr 64px; align-items: center; gap: 10px; margin: 7px 0; font-size: 14px; }
+  .seg { display: inline-flex; border: 1px solid var(--eje); border-radius: 8px; overflow: hidden; }
+  .seg button { font: inherit; font-size: 14px; border: 0; background: var(--superficie); color: var(--tinta2); padding: 7px 12px; cursor: pointer; }
+  .seg button[aria-pressed=true] { background: var(--tinta); color: #fff; }
+  .check { display: flex !important; align-items: center; gap: 6px; font-size: 13.5px !important; color: var(--tinta) !important; cursor: pointer; padding-bottom: 8px; }
+  .check input { width: 17px; height: 17px; margin: 0; }
+  .foco { background: var(--plano); border-left: 3px solid var(--tinta); border-radius: 6px; padding: 8px 10px; margin: 0 0 12px; font-size: 14px; }
+  .foco small { display: block; color: var(--tinta2); font-size: 12.5px; margin-top: 2px; }
+  .leyenda i.cero { background: #fff !important; border: 1.5px solid #7a7a7a; }
+  td.mv { font-weight: 700; } .cero-t { color: var(--tinta2); }
+  .barra .val small { display: block; font-weight: 400; color: var(--tinta2); font-size: 12px; }
+  .tip td small { color: var(--tinta2); font-weight: 400; margin-left: 4px; }
+  .barra { display: grid; grid-template-columns: 140px 1fr 76px; align-items: center; gap: 10px; margin: 7px 0; font-size: 14px; }
   .barra .riel { height: 14px; background: var(--plano); border-radius: 0 4px 4px 0; }
   .barra .relleno { height: 100%; border-radius: 0 4px 4px 0; min-width: 2px; }
   .barra .val { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
@@ -64,7 +75,7 @@
   footer { color: var(--tinta2); font-size: 12px; padding: 0 20px 24px; max-width: 1500px; margin: 0 auto; }
   @media (max-width: 900px) {
     main { grid-template-columns: minmax(0, 1fr); padding: 12px; } #mapa-caja { min-height: 480px; }
-    .leyenda { font-size: 12px; padding: 8px 10px; left: 8px; bottom: 28px; } .barra { grid-template-columns: 112px 1fr 56px; }
+    .leyenda { font-size: 12px; padding: 8px 10px; left: 8px; bottom: 28px; } .barra { grid-template-columns: 112px 1fr 68px; }
   }
 </style>
 <link rel="stylesheet" href="/comun/mapa-movil.css">
@@ -89,12 +100,18 @@
   <label>Colorear puestos por
     <select id="f-metrica">
       <option value="ganador">Quién ganó</option>
-      <option value="abelardo">% Abelardo de la Espriella</option>
-      <option value="cepeda">% Iván Cepeda</option>
-      <option value="paloma">% Paloma Valencia</option>
-      <option value="fajardo">% Sergio Fajardo</option>
+      <optgroup label="Votos de un candidato">
+        <option value="abelardo">Abelardo de la Espriella</option>
+        <option value="cepeda">Iván Cepeda</option>
+        <option value="paloma">Paloma Valencia</option>
+        <option value="fajardo">Sergio Fajardo</option>
+      </optgroup>
     </select>
   </label>
+  <label id="f-unidad-caja" hidden>Medir en
+    <span class="seg" id="f-unidad"><button type="button" data-v="pct" aria-pressed="true">%</button><button type="button" data-v="votos" aria-pressed="false">N.º de votos</button></span>
+  </label>
+  <label class="check" id="f-ceros-caja" hidden><input type="checkbox" id="f-ceros"> Ocultar puestos sin votos</label>
   <label>Tamaño mínimo
     <select id="f-min">
       <option value="0">Todos los puestos</option>
@@ -121,7 +138,7 @@
 
   <section class="tarjeta ancho">
     <div class="cab-tabla">
-      <div><h2 id="t-titulo">Puestos de votación</h2><p class="nota" style="margin:0">Toca una fila para ubicar el puesto. Ordena tocando cada columna. % sobre votos válidos.</p></div>
+      <div><h2 id="t-titulo">Puestos de votación</h2><p class="nota" style="margin:0">Toca una fila para ubicar el puesto. Ordena tocando cada columna. % sobre votos válidos; votos por puesto aproximados (ver nota al pie).</p></div>
       <input type="search" id="buscar" placeholder="Buscar puesto…" aria-label="Buscar puesto">
     </div>
     <div class="tabla-caja"><table class="datos" id="t-puestos"></table></div>
@@ -130,6 +147,7 @@
 <footer id="pie"></footer>
 
 <script type="module">
+import { pantallaCompleta } from "/comun/completa.js";
 const CLAVE_URL = "https://ubaxnpleinqeenvkrutk.supabase.co/functions/v1/mapa-config";
 const CAND = [
   { k: "abelardo", n: "Abelardo de la Espriella", corto: "Abelardo" },
@@ -152,10 +170,20 @@ const [{ puestos: P, fuente }, { municipios: MUN }] = await Promise.all([
   fetch("puestos.json").then((r) => r.json()), fetch("../votos-santander/datos.json").then((r) => r.json())]);
 P.forEach((p, i) => { p.id = i; p.ganador = CAND.reduce((a, b) => (p[b.k] > p[a.k] ? b : a)); });
 const PROVS = [...new Set(MUN.map((m) => m.provincia))].sort((a, b) => a.localeCompare(b, "es"));
-const estado = { provincia: "", municipio: "", metrica: "ganador", min: 0, puesto: null, orden: { k: "votantes", dir: -1 } };
+let PC = null;                                                  // pantalla completa (comun/completa.js)
+const FICHA = () => MOVIL.matches || !!PC?.activa();            // la ficha sale en el celular y en pantalla completa
+const estado = { provincia: "", municipio: "", metrica: "ganador", min: 0, puesto: null, orden: { k: "votantes", dir: -1 }, unidad: "pct", ocultarCeros: false };
+const CN = Object.fromEntries(CAND.map((c) => [c.k, c]));
+const esCand = () => estado.metrica !== "ganador";
+const enVotos = () => esCand() && estado.unidad === "votos";
+const vv = (p, k) => p["v_" + k];                                   // votos (aprox.) del puesto
+const esCero = (p) => esCand() && p[estado.metrica] === 0;          // 0,0 % en un puesto pequeño = ningún voto
+const oculto = (p) => estado.ocultarCeros && esCero(p);
+const medida = (p) => (enVotos() ? vv(p, estado.metrica) : p[estado.metrica]);
+const nVotos = (n) => `${fmt.format(n)} voto${n === 1 ? "" : "s"}`;
 
 $("sub").textContent = `${fmt.format(P.length)} puestos · ${fmt.format(P.reduce((s, p) => s + p.mesas, 0))} mesas · ${fmt.format(P.reduce((s, p) => s + p.votantes, 0))} votantes`;
-$("pie").textContent = `Fuente: ${fuente}. Totales de municipio y provincia: votos_municipios.xlsx. Ubicación de cada puesto buscada con Google Maps; los círculos huecos tienen ubicación aproximada (cerca de la cabecera municipal).`;
+$("pie").textContent = `Fuente: ${fuente}. Totales de municipio y provincia: votos_municipios.xlsx (exactos). Votos por puesto: el archivo de puestos solo trae el % de cada candidato, así que el número de votos de cada puesto es una estimación (≈) a partir de ese % y de los votantes del puesto, ajustada para que la suma de los puestos dé el total oficial del municipio; puede diferir en unos pocos votos. Un 0,0 % sí es exactamente 0 votos. Ubicación de cada puesto buscada con Google Maps; los círculos con borde de color y centro blanco tienen ubicación aproximada (cerca de la cabecera municipal).`;
 for (const p of PROVS) $("f-provincia").append(new Option(p, p));
 function llenarMunicipios() {
   const s = $("f-municipio"); s.length = 1;
@@ -164,25 +192,40 @@ function llenarMunicipios() {
 }
 llenarMunicipios();
 
-const visibles = () => P.filter((p) => (!estado.provincia || p.provincia === estado.provincia)
-  && (!estado.municipio || p.municipio === estado.municipio) && p.votantes >= estado.min);
+const enZona = (p) => (!estado.provincia || p.provincia === estado.provincia) && (!estado.municipio || p.municipio === estado.municipio) && p.votantes >= estado.min;
+const visibles = () => P.filter((p) => enZona(p) && !oculto(p));
 
 /* ───────── Colores ───────── */
 function escala() {
-  if (estado.metrica === "ganador") return null;
-  const vals = P.map((p) => p[estado.metrica]);
-  let lo = Math.floor(Math.min(...vals) / 5) * 5, hi = Math.ceil(Math.max(...vals) / 5) * 5;
-  if (hi === lo) hi = lo + 5;
-  const cortes = [1, 2, 3, 4].map((i) => lo + ((hi - lo) * i) / 5), R = rampa(color[estado.metrica]);
-  return { lo, hi, cortes, R, de: (v) => R[cortes.filter((c) => v >= c).length] };
+  if (!esCand()) return null;
+  const zona = P.filter(enZona), votos = enVotos();
+  const ceros = zona.filter((p) => p[estado.metrica] === 0).length;
+  const vals = zona.filter((p) => p[estado.metrica] > 0).map(medida), R5 = rampa(color[estado.metrica]);
+  if (!vals.length) return { R: [], cortes: [], lo: 0, hi: 0, votos, ceros, de: () => "#ffffff" };
+  const o = [...vals].sort((a, b) => a - b), q = (x) => o[Math.min(o.length - 1, Math.floor(x * o.length))], mn = o[0], mx = o[o.length - 1];
+  // pocos puestos muy altos aplastarían todo en el primer color → cortes por cuantiles, redondeados
+  const red = votos ? (x) => { if (x < 10) return Math.max(1, Math.round(x)); const e = 10 ** Math.floor(Math.log10(x)); return (Math.round((x / e) * 2) / 2) * e; }
+    : (x) => (x < 1 ? Math.max(0.1, Math.round(x * 10) / 10) : x < 10 ? Math.round(x * 2) / 2 : Math.round(x));
+  const cortes = [...new Set([0.2, 0.4, 0.6, 0.8].map((x) => red(q(x))))].filter((c) => c > mn && c <= mx);
+  const n = cortes.length + 1, R = Array.from({ length: n }, (_, i) => R5[n === 1 ? 2 : Math.round((i * 4) / (n - 1))]);
+  const lo = votos ? mn : Math.floor(mn * 10) / 10, hi = votos ? mx : Math.ceil(mx * 10) / 10;
+  return { R, cortes, lo, hi, votos, ceros, de: (p) => (p[estado.metrica] === 0 ? "#ffffff" : R[cortes.filter((c) => medida(p) >= c - 1e-9).length]) };
 }
-const colorDe = (p) => estado._esc ? estado._esc.de(p[estado.metrica]) : color[p.ganador.k];
+function filasEscala(e) {
+  if (e.votos) return e.R.map((c, i) => { const a = i ? e.cortes[i - 1] : e.lo, b = i === e.R.length - 1 ? e.hi : e.cortes[i] - 1; return { c, t: b > a ? `${fmt.format(a)} – ${fmt.format(b)} votos` : nVotos(a) }; });
+  const lim = [e.lo, ...e.cortes, e.hi];
+  return e.R.map((c, i) => ({ c, t: `${pct(lim[i])} – ${pct(lim[i + 1])}` }));
+}
+const tituloEscala = () => `${enVotos() ? "Votos (≈)" : "% de los válidos"} · ${CN[estado.metrica].n}`;
+const colorDe = (p) => estado._esc ? estado._esc.de(p) : color[p.ganador.k];
 function pintarLeyenda() {
   const L = $("leyenda"), e = estado._esc; L.hidden = false;
   if (MOVIL.matches) {
     const pie = `<span><i class="hueco"></i>aprox.</span>`;
+    const f = e ? filasEscala(e) : [], ext = (v) => (e.votos ? fmt.format(v) : pct(v, v < 10 ? 1 : 0));
     L.innerHTML = !e ? `<div class="ley-linea">${CAND.map((c) => `<span><i style="background:${color[c.k]}"></i>${c.corto}</span>`).join("")}${pie}</div>`
-      : `<b>${esc($("f-metrica").selectedOptions[0].textContent)}</b><div class="ley-rampa"><span>${pct(e.lo, 0)}</span>${e.R.map((c) => `<i style="background:${c}"></i>`).join("")}<span>${pct(e.hi, 0)}</span></div>`;
+      : `<b>${esc(tituloEscala())}</b>${f.length ? `<div class="ley-rampa"><span>${ext(e.lo)}</span>${e.R.map((c) => `<i style="background:${c}"></i>`).join("")}<span>${ext(e.hi)}</span></div>` : ""}`
+        + (e.ceros ? `<div class="ley-linea"><span><i class="cero"></i>${estado.ocultarCeros ? `${e.ceros} ocultos sin votos` : `sin votos (${e.ceros})`}</span></div>` : "");
     return;
   }
   const tamano = `<div class="ley-pie">Tamaño del círculo = votantes del puesto.<br><span class="ley-fila" style="display:inline-flex"><i class="hueco"></i>Ubicación aproximada</span></div>`;
@@ -190,8 +233,8 @@ function pintarLeyenda() {
     const hay = new Set(visibles().map((p) => p.ganador.k));
     L.innerHTML = "<b>Ganador en cada puesto</b>" + CAND.map((c) => `<div class="ley-fila"><i style="background:${color[c.k]}"></i><span>${c.n}${hay.has(c.k) ? "" : ' <small style="color:var(--tinta2)">· no gana aquí</small>'}</span></div>`).join("") + tamano;
   } else {
-    const lim = [e.lo, ...e.cortes, e.hi];
-    L.innerHTML = `<b>${esc($("f-metrica").selectedOptions[0].textContent)}</b>` + e.R.map((c, i) => `<div class="ley-fila"><i style="background:${c}"></i>${pct(lim[i], 0)} – ${pct(lim[i + 1], 0)}</div>`).join("") + tamano;
+    L.innerHTML = `<b>${esc(tituloEscala())}</b>` + filasEscala(e).map((x) => `<div class="ley-fila"><i style="background:${x.c}"></i>${x.t}</div>`).join("")
+      + (e.ceros ? `<div class="ley-fila"><i class="cero"></i>${estado.ocultarCeros ? `Ocultos: ${e.ceros} puesto${e.ceros === 1 ? "" : "s"} sin votos` : `Sin ningún voto (${e.ceros} puesto${e.ceros === 1 ? "" : "s"})`}</div>` : "") + tamano;
   }
 }
 
@@ -201,8 +244,15 @@ function sumar(lista) {
   for (const m of lista) for (const k in s) if (k !== "n") s[k] += m[k];
   return s;
 }
-function barra(n, c, v, max) {
-  return `<div class="barra"><span><span class="punto" style="background:${c}"></span>${n}</span><div class="riel"><div class="relleno" style="width:${(v / max) * 100}%;background:${c}"></div></div><span class="val">${pct(v)}</span></div>`;
+function barra(n, c, v, max, votos, aprox) {
+  return `<div class="barra"><span><span class="punto" style="background:${c}"></span>${n}</span><div class="riel"><div class="relleno" style="width:${(v / max) * 100}%;background:${c}"></div></div><span class="val">${pct(v)}${votos == null ? "" : `<small>${aprox && votos ? "≈ " : ""}${nVotos(votos)}</small>`}</span></div>`;
+}
+function foco(ps, total, aprox) {     // recuadro del candidato elegido: sus votos y en cuántos puestos no sacó ninguno
+  if (!esCand()) return "";
+  const c = CN[estado.metrica], con = ps.filter((p) => p[c.k] > 0).length;
+  const extra = ps.length < 2 ? "" : con === ps.length ? `<small>Obtuvo votos en los ${fmt.format(con)} puestos.</small>`
+    : `<small>Obtuvo votos en <b>${fmt.format(con)}</b> de ${fmt.format(ps.length)} puestos; en <b>${fmt.format(ps.length - con)}</b> no sacó ningún voto.</small>`;
+  return `<div class="foco" style="border-left-color:${color[c.k]}"><b>${c.n}</b>: <b>${total.v ? (aprox ? "≈ " : "") + nVotos(total.v) : "ningún voto"}</b> · ${pct(total.p)} de los válidos${extra}</div>`;
 }
 function pintarResumen() {
   const lista = MUN.filter((m) => (!estado.provincia || m.provincia === estado.provincia) && (!estado.municipio || m.nombre === estado.municipio));
@@ -218,8 +268,9 @@ function pintarResumen() {
       <div class="cifra"><small>Participación</small><b>${pct((x.votantes / x.habilitados) * 100)}</b></div>
       <div class="cifra"><small>Puestos</small><b>${fmt.format(ps.length)}</b></div>
     </div>
-    ${CAND.map((c, i) => barra(c.n, color[c.k], vals[i], max)).join("")}
-    ${barra("Otros y en blanco", color.resto, ((x.otros + x.blanco) / x.validos) * 100, max)}
+    ${foco(ps, esCand() ? { v: x[estado.metrica], p: (x[estado.metrica] / x.validos) * 100 } : null, false)}
+    ${CAND.map((c, i) => barra(c.n, color[c.k], vals[i], max, x[c.k])).join("")}
+    ${barra("Otros y en blanco", color.resto, ((x.otros + x.blanco) / x.validos) * 100, max, x.otros + x.blanco)}
     <p class="nota" style="margin:8px 0 0">Votos nulos: ${pct((x.nulos / x.votantes) * 100)} de los votantes. Totales exactos del conteo municipal.</p>`;
   const v = $("volver");
   if (v) v.onclick = () => { if (estado.municipio) estado.municipio = ""; else estado.provincia = ""; $("f-provincia").value = estado.provincia; llenarMunicipios(); todo(true); };
@@ -235,7 +286,9 @@ function pintarPuesto() {
     <div class="cifras"><div class="cifra"><small>Votantes</small><b>${fmt.format(p.votantes)}</b></div>
       <div class="cifra"><small>Mesas</small><b>${p.mesas}</b></div>
       <div class="cifra"><small>Ventaja</small><b>${pct(p.ganador ? p[p.ganador.k] - Math.max(...CAND.filter((x) => x !== p.ganador).map((x) => p[x.k])) : 0)}</b></div></div>
-    ${CAND.map((x) => barra(x.n, color[x.k], p[x.k], max)).join("")}${barra("Otros y en blanco", color.resto, p.resto, max)}
+    ${foco([p], esCand() ? { v: vv(p, estado.metrica), p: p[estado.metrica] } : null, true)}
+    ${CAND.map((x) => barra(x.n, color[x.k], p[x.k], max, vv(p, x.k), true)).join("")}${barra("Otros y en blanco", color.resto, p.resto, max, vv(p, "resto"), true)}
+    <p class="nota" style="margin:8px 0 0">Votos del puesto aproximados (≈), calculados con el % y los votantes.</p>
     ${p.precision === "aproximada" ? '<div class="aviso-aprox">⚠️ Ubicación aproximada: no se encontró el sitio exacto en Google Maps; se muestra cerca de la cabecera municipal.</div>'
       : p.lugar ? `<div class="aviso-aprox">Ubicado en Google Maps como: ${esc(p.lugar)}</div>` : ""}`;
   $("cerrar-puesto").onclick = () => { estado.puesto = null; todo(false); };
@@ -243,31 +296,35 @@ function pintarPuesto() {
 
 /* ───────── Ficha del celular (abajo del mapa) ───────── */
 function pintarFicha() {
-  const f = $("ficha"), p = estado.puesto != null ? P[estado.puesto] : null, ver = MOVIL.matches && !!p;
+  const f = $("ficha"), p = estado.puesto != null ? P[estado.puesto] : null, ver = FICHA() && !!p;
   f.hidden = !ver; $("mapa-caja").classList.toggle("con-ficha", ver);
   if (!ver) return;
-  const partes = [...CAND.map((c) => ({ k: c.k, n: c.corto, v: p[c.k] })), { k: "resto", n: "Otros+bl.", v: p.resto }];
+  const partes = [...CAND.map((c) => ({ k: c.k, n: c.corto, v: p[c.k], x: vv(p, c.k) })), { k: "resto", n: "Otros+bl.", v: p.resto, x: vv(p, "resto") }];
+  const c = esCand() && CN[estado.metrica];
   f.innerHTML = `<div class="ficha-cab"><h3>📍 ${esc(p.nombre)}</h3><button class="ficha-x" type="button" aria-label="Cerrar">×</button></div>
     <p class="meta">${esc(p.municipio)} · ${fmt.format(p.votantes)} votantes · ${p.mesas} mesa${p.mesas === 1 ? "" : "s"}${p.precision === "aproximada" ? " · ubicación aproximada" : ""}</p>
     <div class="apilada" role="img" aria-label="Reparto de los votos válidos">${partes.filter((o) => o.v >= 0.2).map((o) => `<i style="flex:${o.v} 0 0;background:${color[o.k]}"></i>`).join("")}</div>
-    <div class="ficha-vals">${partes.map((o) => `<span><span class="punto" style="background:${color[o.k]}"></span>${o.n} <b>${pct(o.v)}</b></span>`).join("")}</div>
+    ${c ? `<p class="meta" style="color:var(--tinta);margin:4px 0"><span class="punto" style="background:${color[c.k]}"></span><b>${c.n}: ${p[c.k] ? "≈ " + nVotos(vv(p, c.k)) + " · " + pct(p[c.k]) : "0 votos (ninguno en este puesto)"}</b></p>` : ""}
+    <div class="ficha-vals">${partes.map((o) => `<span><span class="punto" style="background:${color[o.k]}"></span>${o.n} <b>${pct(o.v)}</b> <small>(≈${fmt.format(o.x)})</small></span>`).join("")}</div>
     <button class="ficha-mas" type="button">Ver detalle completo ↓</button>`;
   f.querySelector(".ficha-x").onclick = () => { estado.puesto = null; todo(false); };
-  f.querySelector(".ficha-mas").onclick = () => $("puesto").scrollIntoView({ behavior: "smooth", block: "start" });
+  f.querySelector(".ficha-mas").onclick = () => PC ? PC.ir($("puesto")) : $("puesto").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 /* ───────── Tabla ───────── */
-const COLS = [{ k: "nombre", t: "Puesto" }, { k: "municipio", t: "Municipio" }, { k: "mesas", t: "Mesas" }, { k: "votantes", t: "Votantes" },
-  ...CAND.map((c) => ({ k: c.k, t: c.corto })), { k: "resto", t: "Otros+blanco" }, { k: "ganador", t: "Ganador" }];
+const columnas = () => [{ k: "nombre", t: "Puesto" }, { k: "municipio", t: "Municipio" }, { k: "mesas", t: "Mesas" }, { k: "votantes", t: "Votantes" },
+  ...(esCand() ? [{ k: "mv", t: `Votos≈ ${CN[estado.metrica].corto}` }] : []),
+  ...CAND.map((c) => ({ k: c.k, t: "% " + c.corto })), { k: "resto", t: "% Otros+bl." }, { k: "ganador", t: "Ganador" }];
 function tabla() {
   const q = $("buscar").value.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
   const { k, dir } = estado.orden;
-  const val = (p) => k === "ganador" ? p.ganador.corto : p[k];
+  const val = (p) => k === "ganador" ? p.ganador.corto : k === "mv" ? (esCand() ? vv(p, estado.metrica) : 0) : p[k];
+  const COLS = columnas();
   const filas = visibles().filter((p) => !q || (p.nombre + " " + p.municipio).toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").includes(q))
     .sort((a, b) => { const A = val(a), B = val(b); return (typeof A === "string" ? A.localeCompare(B, "es") : A - B) * dir; });
   $("t-titulo").textContent = `Puestos de votación (${fmt.format(filas.length)})`;
   $("t-puestos").innerHTML = `<thead><tr>${COLS.map((c) => `<th data-k="${c.k}" aria-sort="${c.k === k ? (dir > 0 ? "ascending" : "descending") : "none"}">${c.t}${c.k === k ? (dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead><tbody>` +
-    filas.map((p) => `<tr data-id="${p.id}" class="${estado.puesto === p.id ? "sel" : ""}"><td>${p.precision === "aproximada" ? "◌ " : ""}${esc(p.nombre)}</td><td>${esc(p.municipio)}</td><td>${p.mesas}</td><td>${fmt.format(p.votantes)}</td>${CAND.map((c) => `<td>${pct(p[c.k])}</td>`).join("")}<td>${pct(p.resto)}</td><td style="text-align:left;white-space:nowrap"><span class="punto" style="background:${color[p.ganador.k]}"></span>${p.ganador.corto}</td></tr>`).join("") + "</tbody>";
+    filas.map((p) => `<tr data-id="${p.id}" class="${estado.puesto === p.id ? "sel" : ""}"><td>${p.precision === "aproximada" ? "◌ " : ""}${esc(p.nombre)}</td><td>${esc(p.municipio)}</td><td>${p.mesas}</td><td>${fmt.format(p.votantes)}</td>${esCand() ? `<td class="mv">${p[estado.metrica] ? fmt.format(vv(p, estado.metrica)) : '<span class="cero-t">0</span>'}</td>` : ""}${CAND.map((c) => `<td${esCand() && c.k === estado.metrica ? ' class="mv"' : ""}>${p[c.k] || !esCand() || c.k !== estado.metrica ? pct(p[c.k]) : '<span class="cero-t">0,0 %</span>'}</td>`).join("")}<td>${pct(p.resto)}</td><td style="text-align:left;white-space:nowrap"><span class="punto" style="background:${color[p.ganador.k]}"></span>${p.ganador.corto}</td></tr>`).join("") + "</tbody>";
   $("t-puestos").querySelectorAll("th").forEach((th) => th.onclick = () => {
     const nk = th.dataset.k; estado.orden = { k: nk, dir: estado.orden.k === nk ? -estado.orden.dir : (["nombre", "municipio", "ganador"].includes(nk) ? 1 : -1) }; tabla();
   });
@@ -279,11 +336,12 @@ $("buscar").oninput = tabla;
 let mapa = null, capaMun = null, capaP = null;
 const radio = (v) => (MOVIL.matches ? 4.5 : 3) + Math.sqrt(v) / 9;     // área ∝ votantes (en celular un poco más grandes para tocarlos)
 function estiloPuesto(f) {
-  const p = P[f.getProperty("id")], vis = (!estado.provincia || p.provincia === estado.provincia) && (!estado.municipio || p.municipio === estado.municipio) && p.votantes >= estado.min;
-  if (!vis) return { visible: false };
-  const sel = estado.puesto === p.id, hov = estado._hover === p.id, c = colorDe(p), aprox = p.precision === "aproximada";
-  return { icon: { path: google.maps.SymbolPath.CIRCLE, scale: radio(p.votantes) + (sel ? 2 : 0), fillColor: aprox ? "#ffffff" : c, fillOpacity: aprox ? 0.9 : 0.85,
-    strokeColor: sel || hov ? "#191919" : aprox ? c : "#ffffff", strokeWeight: sel ? 3 : hov || aprox ? 2 : 1 }, zIndex: sel || hov ? 1e6 : 1e5 - p.votantes, cursor: "pointer" };
+  const p = P[f.getProperty("id")];
+  if (!enZona(p) || oculto(p)) return { visible: false };
+  const sel = estado.puesto === p.id, hov = estado._hover === p.id, c = colorDe(p), aprox = p.precision === "aproximada", cero = esCero(p);
+  return { icon: { path: google.maps.SymbolPath.CIRCLE, scale: radio(p.votantes) + (sel ? 2 : 0), fillColor: aprox || cero ? "#ffffff" : c, fillOpacity: cero ? 1 : aprox ? 0.9 : 0.85,
+    strokeColor: sel || hov ? "#191919" : cero ? "#7a7a7a" : aprox ? c : "#ffffff", strokeWeight: sel ? 3 : hov || aprox ? 2 : cero ? 1.5 : 1 },
+    zIndex: sel || hov ? 1e6 : (cero ? 0 : 1e5) - p.votantes, cursor: "pointer" };
 }
 function estiloMun(f) {
   const m = f.getProperty("m"), activo = (!estado.provincia || m.provincia === estado.provincia) && (!estado.municipio || m.nombre === estado.municipio);
@@ -291,9 +349,11 @@ function estiloMun(f) {
 }
 function tip(e, p) {
   const t = $("tip"), caja = $("mapa-caja").getBoundingClientRect();
-  t.innerHTML = `<h3>${esc(p.nombre)}</h3><div class="meta">${esc(p.municipio)} · ${fmt.format(p.votantes)} votantes · ${p.mesas} mesas${p.precision === "aproximada" ? " · ubicación aproximada" : ""}</div>
-    <table>${CAND.map((c) => `<tr><td><span class="punto" style="background:${color[c.k]}"></span>${c.n}</td><td><b>${pct(p[c.k])}</b></td></tr>`).join("")}
-    <tr><td><span class="punto" style="background:${color.resto}"></span>Otros y en blanco</td><td><b>${pct(p.resto)}</b></td></tr></table>`;
+  const c = esCand() && CN[estado.metrica];
+  t.innerHTML = `<h3>${esc(p.nombre)}</h3><div class="meta">${esc(p.municipio)} · ${fmt.format(p.votantes)} votantes · ${p.mesas} mesa${p.mesas === 1 ? "" : "s"}${p.precision === "aproximada" ? " · ubicación aproximada" : ""}</div>
+    ${c ? `<div style="margin:0 0 6px"><span class="punto" style="background:${color[c.k]}"></span><b>${c.corto}: ${p[c.k] ? "≈ " + nVotos(vv(p, c.k)) + " · " + pct(p[c.k]) : "0 votos (ninguno aquí)"}</b></div>` : ""}
+    <table>${CAND.map((c) => `<tr><td><span class="punto" style="background:${color[c.k]}"></span>${c.n}</td><td><b>${pct(p[c.k])}</b><small>≈${fmt.format(vv(p, c.k))}</small></td></tr>`).join("")}
+    <tr><td><span class="punto" style="background:${color.resto}"></span>Otros y en blanco</td><td><b>${pct(p.resto)}</b><small>≈${fmt.format(vv(p, "resto"))}</small></td></tr></table>`;
   t.hidden = false;
   const x = e.domEvent.clientX - caja.left, y = e.domEvent.clientY - caja.top;
   t.style.left = Math.min(x + 16, caja.width - t.offsetWidth - 8) + "px";
@@ -330,7 +390,7 @@ async function iniciarMapa() {
     s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(clave)}&v=weekly&language=es&region=CO&callback=__mapaListo`;
     s.async = true; s.onerror = mal; document.head.append(s);
   });
-  mapa = new google.maps.Map($("mapa"), { center: { lat: 6.9, lng: -73.4 }, zoom: 8, mapTypeControl: true, streetViewControl: false, clickableIcons: false,
+  mapa = new google.maps.Map($("mapa"), { center: { lat: 6.9, lng: -73.4 }, zoom: 8, mapTypeControl: true, streetViewControl: false, fullscreenControl: false, clickableIcons: false,
     ...(MOVIL.matches ? { gestureHandling: "greedy", cameraControl: false, zoomControl: false } : {}),
     mapTypeControlOptions: { mapTypeIds: ["roadmap", "hybrid"] },
     styles: [{ featureType: "poi", stylers: [{ visibility: "off" }] }, { featureType: "transit", stylers: [{ visibility: "off" }] }] });
@@ -341,6 +401,7 @@ async function iniciarMapa() {
   capaP = new google.maps.Data({ map: mapa });
   capaP.addGeoJson({ type: "FeatureCollection", features: P.map((p) => ({ type: "Feature", properties: { id: p.id }, geometry: { type: "Point", coordinates: [p.lng, p.lat] } })) });
   capaP.setStyle(estiloPuesto);
+  PC = pantallaCompleta(mapa, $("mapa-caja"), () => todo(false));
   capaP.addListener("mouseover", (e) => { if (TACTIL.matches) return; estado._hover = e.feature.getProperty("id"); capaP.overrideStyle(e.feature, estiloPuesto(e.feature)); tip(e, P[estado._hover]); });
   capaP.addListener("mousemove", (e) => !TACTIL.matches && tip(e, P[e.feature.getProperty("id")]));
   capaP.addListener("mouseout", (e) => { estado._hover = null; capaP.revertStyle(e.feature); $("tip").hidden = true; });
@@ -350,8 +411,8 @@ async function iniciarMapa() {
 function elegir(id, mover) {
   estado.puesto = estado.puesto === id ? null : id;
   todo(false);
-  if (mover && estado.puesto != null) { encuadrar(); $("mapa-caja").scrollIntoView({ behavior: "smooth", block: MOVIL.matches ? "center" : "start" }); }
-  else if (estado.puesto != null && !MOVIL.matches) $("puesto").scrollIntoView({ behavior: "smooth", block: "nearest" });   // celular: se queda en el mapa
+  if (mover && estado.puesto != null) { encuadrar(); if (!PC?.activa()) $("mapa-caja").scrollIntoView({ behavior: "smooth", block: MOVIL.matches ? "center" : "start" }); }
+  else if (estado.puesto != null && !FICHA()) $("puesto").scrollIntoView({ behavior: "smooth", block: "nearest" });   // celular: se queda en el mapa
 }
 
 /* ───────── Filtros ───────── */
@@ -360,13 +421,20 @@ $("f-municipio").onchange = (e) => {
   estado.municipio = e.target.value; estado.puesto = null;
   todo(true);
 };
-$("f-metrica").onchange = (e) => { estado.metrica = e.target.value; todo(false); };
+const ordenarPorCand = () => { if (esCand()) estado.orden = { k: "mv", dir: -1 }; else if (estado.orden.k === "mv") estado.orden = { k: "votantes", dir: -1 }; };
+$("f-metrica").onchange = (e) => { estado.metrica = e.target.value; ordenarPorCand(); todo(false); };
+$("f-unidad").querySelectorAll("button").forEach((b) => b.onclick = () => { estado.unidad = b.dataset.v; todo(false); });
+$("f-ceros").onchange = (e) => { estado.ocultarCeros = e.target.checked; if (estado.puesto != null && oculto(P[estado.puesto])) estado.puesto = null; todo(false); };
 $("f-min").onchange = (e) => { estado.min = +e.target.value; todo(false); };
 function todo(mover) {
+  $("f-unidad-caja").hidden = $("f-ceros-caja").hidden = !esCand();
+  $("f-unidad").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === estado.unidad)));
+  $("f-ceros").checked = estado.ocultarCeros;
   estado._esc = escala();
   pintarLeyenda(); pintarResumen(); pintarPuesto(); pintarFicha(); tabla();
   if (capaP) { capaP.setStyle(estiloPuesto); capaMun.setStyle(estiloMun); }
   if (mover) encuadrar();
+  PC?.actualizar();
 }
 MOVIL.addEventListener("change", () => todo(false));   // girar el celular o cambiar el tamaño de la ventana
 todo(false);
