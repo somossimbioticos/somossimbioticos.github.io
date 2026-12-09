@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Asamblea de Santander · Elecciones 2023 por puesto de votación</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%97%B3%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="../estilo.css">
+<link rel="stylesheet" href="/comun/mapa-movil.css">
+<script src="/comun/bienvenida.js" defer></script>
+</head>
+<body data-cargo="asamblea">
+<header>
+  <div>
+    <p class="ante"><a href="../">Elecciones territoriales 2023 · Santander</a> · 29 de octubre de 2023</p>
+    <h1>🗂️ Asamblea de Santander</h1>
+    <p class="sub" id="sub">Cargando datos…</p>
+  </div>
+  <nav class="cargos" aria-label="Cargo"><a href="../gobernacion/">Gobernación</a><a href="../asamblea/" aria-current="page">Asamblea</a><a href="../alcaldia/">Alcaldías</a><a href="../concejo/">Concejos</a></nav>
+</header>
+
+<div class="filtros" role="group" aria-label="Filtros">
+  <label>Provincia (región)
+    <select id="f-provincia"><option value="">Todo Santander</option></select>
+  </label>
+  <label>Municipio
+    <select id="f-municipio"><option value="">Todos</option></select>
+  </label>
+  <label class="ancho-movil">Colorear el mapa por
+    <select id="f-metrica"></select>
+  </label>
+  <label class="ancho-movil" id="f-cand-caja" hidden>Candidato
+    <select id="f-cand"></select>
+  </label>
+  <div class="grupo ancho-movil" id="f-nivel-caja">Mapa por
+    <span class="seg" id="f-nivel" role="group" aria-label="Mapa por"><button type="button" data-v="mun" aria-pressed="true">Municipio</button><button type="button" data-v="puesto" aria-pressed="false">Puesto de votación</button></span>
+  </div>
+</div>
+
+<main>
+  <section class="tarjeta" id="mapa-caja" aria-label="Mapa">
+    <div id="mapa"></div>
+    <div id="mapa-msg">Cargando el mapa…</div>
+    <div class="leyenda" id="leyenda" hidden></div>
+    <div class="tip" id="tip" hidden></div>
+    <div class="ficha" id="ficha" hidden aria-live="polite"></div>
+  </section>
+
+  <div class="lado">
+    <section class="tarjeta" id="puesto" hidden aria-live="polite"></section>
+    <section class="tarjeta" id="resumen" aria-live="polite"></section>
+    <section class="tarjeta" id="cands" hidden></section>
+  </div>
+
+  <section class="tarjeta ancho">
+    <div class="cab-tabla">
+      <div><h2 id="t-titulo">Municipios</h2><p class="nota" style="margin:0">Toca una fila para verla en el mapa. Ordena tocando cada columna. % sobre los votos válidos.</p></div>
+      <div class="derecha">
+        <span class="seg" id="t-sel" role="group" aria-label="Tabla de"><button type="button" data-v="mun" aria-pressed="true">Municipios</button><button type="button" data-v="puesto" aria-pressed="false">Puestos</button></span>
+        <input type="search" id="buscar" placeholder="Buscar…" aria-label="Buscar en la tabla">
+      </div>
+    </div>
+    <div class="tabla-caja"><table class="datos" id="t-datos"></table></div>
+  </section>
+</main>
+<footer>
+  Listas departamentales con voto preferente: se ven los votos de cada lista y de cada candidato. Fuente: t2023_asamblea_puesto.csv (resultados por puesto de votación; los totales de municipio, provincia y departamento son la suma de los puestos).
+  Los porcentajes son sobre los votos válidos, que incluyen el voto en blanco. El archivo no indica quiénes resultaron elegidos.
+  Ubicación de cada puesto buscada con Google Maps; los círculos huecos tienen ubicación aproximada (cerca de la cabecera municipal).
+  Provincias según la organización territorial de Santander. Límites municipales: cartografía DANE (simplificada).
+  También: <a href="/votos-santander/">presidenciales por municipio</a> · <a href="/puestos-santander/">presidenciales por puesto</a>.
+</footer>
+<script type="module" src="../app.js"></script>
+</body>
+</html>
