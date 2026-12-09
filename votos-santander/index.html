@@ -69,6 +69,7 @@
   .cab-tabla { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
   footer { color: var(--tinta2); font-size: 12px; padding: 0 20px 24px; max-width: 1500px; margin: 0 auto; }
 </style>
+<link rel="stylesheet" href="/comun/mapa-movil.css">
 <script src="/comun/bienvenida.js" defer></script>
 </head>
 <body>
@@ -79,7 +80,7 @@
 </header>
 
 <div class="filtros" role="group" aria-label="Filtros">
-  <label>Colorear el mapa por
+  <label class="ancho-movil">Colorear el mapa por
     <select id="f-metrica">
       <option value="ganador">Quién ganó</option>
       <option value="abelardo">% Abelardo de la Espriella</option>
@@ -109,6 +110,7 @@
     <div id="mapa-msg">Cargando el mapa…</div>
     <div class="leyenda" id="leyenda" hidden></div>
     <div class="tip" id="tip" hidden></div>
+    <div class="ficha" id="ficha" hidden aria-live="polite"></div>
   </section>
 
   <div class="lado">
@@ -150,6 +152,7 @@ const rampaDe = (c) => [mezcla(c, "#ffffff", 0.8), mezcla(c, "#ffffff", 0.5), c,
 const BASE_RAMPA = { otros: "#7a7a7a", blanco: "#7a7a7a", nulos: "#7a7a7a", participacion: "#6a4ce2" };
 const rampa = (k) => rampaDe(BASE_RAMPA[k] || color[k]);
 const $ = (id) => document.getElementById(id);
+const MOVIL = matchMedia("(max-width: 900px)"), TACTIL = matchMedia("(hover: none)");   // celular: mapa grande + ficha abajo
 const fmt = new Intl.NumberFormat("es-CO");
 const pct = (x, d = 1) => (x * 100).toLocaleString("es-CO", { minimumFractionDigits: d, maximumFractionDigits: d }) + " %";
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -199,6 +202,11 @@ function relleno(m, esc) {
 function pintarLeyenda(esc) {
   const L = $("leyenda"); L.hidden = false;
   const nombre = $("f-metrica").selectedOptions[0].textContent;
+  if (MOVIL.matches) {
+    if (!esc) { L.innerHTML = `<div class="ley-linea">${CAND.map((c) => `<span><i style="background:${color[c.k]}"></i>${c.corto}</span>`).join("")}</div>`; return; }
+    L.innerHTML = `<b>${esc_(nombre)}</b><div class="ley-rampa"><span>${pct(esc.lo, 0)}</span>${esc.R.map((c) => `<i style="background:${c}"></i>`).join("")}<span>${pct(esc.hi, 0)}</span></div>`;
+    return;
+  }
   if (!esc) {
     const presentes = new Set((estado.nivel === "provincia" ? Object.values(PROV) : MUN).map((x) => ganador(x).k));
     L.innerHTML = `<b>${esc_("Ganador en cada " + estado.nivel)}</b>` + CAND.map((c) =>
@@ -241,7 +249,24 @@ function pintarResumen() {
       <div class="cifra"><small>Votos válidos</small><b>${fmt.format(x.validos)}</b></div>
     </div>${barras(x)}`;
   const v = $("volver");
-  if (v) v.onclick = () => { if (estado.municipio) estado.municipio = null; else estado.provincia = ""; $("f-provincia").value = estado.provincia; todo(true); };
+  if (v) v.onclick = () => { estado.fichaProv = false; if (estado.municipio) estado.municipio = null; else estado.provincia = ""; $("f-provincia").value = estado.provincia; todo(true); };
+}
+
+/* ───────── Ficha del celular (abajo del mapa) ───────── */
+function pintarFicha() {
+  const f = $("ficha"), m = estado.municipio && MUN.find((x) => x.nombre === estado.municipio);
+  const x = m || (estado.fichaProv && estado.provincia ? PROV[estado.provincia] : null);
+  const ver = MOVIL.matches && !!x;
+  f.hidden = !ver; $("mapa-caja").classList.toggle("con-ficha", ver);
+  if (!ver) return;
+  const partes = CATS.map((c) => ({ c, p: x[c.k] / x.validos }));
+  f.innerHTML = `<div class="ficha-cab"><h3>${esc(m ? m.nombre : "Provincia " + estado.provincia)}</h3><button class="ficha-x" type="button" aria-label="Cerrar">×</button></div>
+    <p class="meta">${m ? "Provincia " + esc(m.provincia) : x.n + " municipios"} · ${fmt.format(x.votantes)} votantes · particip. ${pct(x.votantes / x.habilitados)} · nulos ${pct(x.nulos / x.votantes)}</p>
+    <div class="apilada" role="img" aria-label="Reparto de los votos válidos">${partes.filter((o) => o.p >= 0.002).map((o) => `<i style="flex:${o.p} 0 0;background:${color[o.c.k]}"></i>`).join("")}</div>
+    <div class="ficha-vals">${partes.map((o) => `<span><span class="punto" style="background:${color[o.c.k]}"></span>${o.c.corto} <b>${pct(o.p)}</b></span>`).join("")}</div>
+    <button class="ficha-mas" type="button">Ver detalle completo ↓</button>`;
+  f.querySelector(".ficha-x").onclick = () => { if (m) estado.municipio = null; else estado.fichaProv = false; todo(false); };
+  f.querySelector(".ficha-mas").onclick = () => $("resumen").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 /* ───────── Tablas ───────── */
@@ -260,7 +285,7 @@ function tablaProv() {
   const filas = PROVS.map((p) => PROV[p]).sort((a, b) => b.votantes - a.votantes);
   $("t-prov").innerHTML = `<thead><tr><th>Provincia</th><th>Votantes</th>${CAND.map((c) => `<th>${c.corto}</th>`).join("")}</tr></thead><tbody>` +
     filas.map((x) => `<tr data-p="${esc(x.nombre)}" class="${estado.provincia === x.nombre ? "sel" : ""}"><td>${esc(x.nombre)} <small style="color:var(--tinta2)">(${x.n})</small></td><td>${fmt.format(x.votantes)}</td>${CAND.map((c) => `<td>${pct(x[c.k] / x.validos)}</td>`).join("")}</tr>`).join("") + "</tbody>";
-  $("t-prov").querySelectorAll("tbody tr").forEach((tr) => tr.onclick = () => { estado.provincia = tr.dataset.p; estado.municipio = null; $("f-provincia").value = estado.provincia; todo(true); });
+  $("t-prov").querySelectorAll("tbody tr").forEach((tr) => tr.onclick = () => { estado.provincia = tr.dataset.p; estado.municipio = null; estado.fichaProv = false; $("f-provincia").value = estado.provincia; todo(true); });
 }
 function tablaMun() {
   const q = $("buscar").value.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
@@ -304,8 +329,21 @@ function encuadrar() {
   if (!mapa) return;
   const b = new google.maps.LatLngBounds();
   for (const m of MUN) if (!estado.provincia || m.provincia === estado.provincia) { if (estado.municipio && m.nombre !== estado.municipio) continue; b.union(limites[m.nombre]); }
-  mapa.fitBounds(b, 24);
+  mapa.fitBounds(b, MOVIL.matches ? 4 : 24);
+  ajustarMovil(b);
 }
+/* Celular: fitBounds deja Santander pequeño (el zoom va por saltos); si cabe en el siguiente nivel, se acerca uno más */
+function ajustarMovil(b) {
+  if (!MOVIL.matches) return;
+  google.maps.event.addListenerOnce(mapa, "idle", () => {
+    const z = mapa.getZoom(), d = $("mapa"), ne = b.getNorthEast(), sw = b.getSouthWest();
+    if (z >= 15) return;
+    const yM = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI), k = 256 * 2 ** (z + 1);
+    const w = ((ne.lng() - sw.lng()) / 360) * k, h = (yM(ne.lat()) - yM(sw.lat())) * k;
+    if (w <= d.clientWidth * 1.03 && h <= d.clientHeight * 1.03) { mapa.setCenter(b.getCenter()); mapa.setZoom(z + 1); }
+  });
+}
+
 async function iniciarMapa() {
   let clave;
   try {
@@ -322,6 +360,7 @@ async function iniciarMapa() {
   });
   mapa = new google.maps.Map($("mapa"), {
     center: { lat: 6.9, lng: -73.4 }, zoom: 8, mapTypeControl: false, streetViewControl: false, fullscreenControl: true, clickableIcons: false,
+    ...(MOVIL.matches ? { gestureHandling: "greedy", cameraControl: false, zoomControl: false } : {}),
     styles: [{ featureType: "poi", stylers: [{ visibility: "off" }] }, { featureType: "transit", stylers: [{ visibility: "off" }] },
       { elementType: "labels.icon", stylers: [{ visibility: "off" }] }],
   });
@@ -334,12 +373,12 @@ async function iniciarMapa() {
     limites[f.getProperty("m").nombre] = b;
   });
   capa.setStyle(estilo);
-  capa.addListener("mouseover", (e) => { estado._hover = e.feature.getProperty("m").nombre; capa.setStyle(estilo); tip(e, e.feature.getProperty("m")); });
-  capa.addListener("mousemove", (e) => tip(e, e.feature.getProperty("m")));
+  capa.addListener("mouseover", (e) => { if (TACTIL.matches) return; estado._hover = e.feature.getProperty("m").nombre; capa.setStyle(estilo); tip(e, e.feature.getProperty("m")); });
+  capa.addListener("mousemove", (e) => !TACTIL.matches && tip(e, e.feature.getProperty("m")));
   capa.addListener("mouseout", () => { estado._hover = null; capa.setStyle(estilo); $("tip").hidden = true; });
   capa.addListener("click", (e) => {
     const m = e.feature.getProperty("m");
-    if (estado.nivel === "provincia") { estado.provincia = m.provincia; estado.municipio = null; $("f-provincia").value = m.provincia; todo(true); }
+    if (estado.nivel === "provincia") { estado.provincia = m.provincia; estado.municipio = null; estado.fichaProv = true; $("f-provincia").value = m.provincia; todo(true); }
     else elegirMunicipio(m.nombre, false);
   });
   encuadrar();
@@ -347,24 +386,26 @@ async function iniciarMapa() {
 function elegirMunicipio(nombre, mover) {
   estado.municipio = estado.municipio === nombre ? null : nombre;
   todo(mover);
-  if (!mover) $("resumen").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (MOVIL.matches) { if (mover && estado.municipio) $("mapa-caja").scrollIntoView({ behavior: "smooth", block: "center" }); }   // celular: se queda en el mapa
+  else if (!mover) $("resumen").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 /* ───────── Filtros ───────── */
 $("f-metrica").onchange = (e) => { estado.metrica = e.target.value; todo(false); };
-$("f-provincia").onchange = (e) => { estado.provincia = e.target.value; estado.municipio = null; todo(true); };
+$("f-provincia").onchange = (e) => { estado.provincia = e.target.value; estado.municipio = null; estado.fichaProv = false; todo(true); };
 $("f-nivel").querySelectorAll("button").forEach((b) => b.onclick = () => {
-  estado.nivel = b.dataset.v; estado.municipio = null;
+  estado.nivel = b.dataset.v; estado.municipio = null; estado.fichaProv = false;
   $("f-nivel").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   todo(false);
 });
 function todo(mover) {
   estado._esc = escala();
   pintarLeyenda(estado._esc);
-  pintarResumen(); tablaProv(); tablaMun();
+  pintarResumen(); pintarFicha(); tablaProv(); tablaMun();
   if (capa) capa.setStyle(estilo);
   if (mover) encuadrar();
 }
+MOVIL.addEventListener("change", () => todo(false));   // girar el celular o cambiar el tamaño de la ventana
 todo(false);
 iniciarMapa();
 </script>

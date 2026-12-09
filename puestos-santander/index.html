@@ -67,6 +67,7 @@
     .leyenda { font-size: 12px; padding: 8px 10px; left: 8px; bottom: 28px; } .barra { grid-template-columns: 112px 1fr 56px; }
   }
 </style>
+<link rel="stylesheet" href="/comun/mapa-movil.css">
 <script src="/comun/bienvenida.js" defer></script>
 </head>
 <body>
@@ -110,6 +111,7 @@
     <div id="mapa-msg">Cargando el mapa…</div>
     <div class="leyenda" id="leyenda" hidden></div>
     <div class="tip" id="tip" hidden></div>
+    <div class="ficha" id="ficha" hidden aria-live="polite"></div>
   </section>
 
   <div class="lado">
@@ -138,6 +140,7 @@ const CAND = [
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const color = Object.fromEntries([...CAND.map((c) => c.k), "resto"].map((k) => [k, css("--" + k)]));
 const $ = (id) => document.getElementById(id);
+const MOVIL = matchMedia("(max-width: 900px)"), TACTIL = matchMedia("(hover: none)");   // celular: mapa grande + ficha abajo
 const fmt = new Intl.NumberFormat("es-CO");
 const pct = (x, d = 1) => x.toLocaleString("es-CO", { minimumFractionDigits: d, maximumFractionDigits: d }) + " %";
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -176,6 +179,12 @@ function escala() {
 const colorDe = (p) => estado._esc ? estado._esc.de(p[estado.metrica]) : color[p.ganador.k];
 function pintarLeyenda() {
   const L = $("leyenda"), e = estado._esc; L.hidden = false;
+  if (MOVIL.matches) {
+    const pie = `<span><i class="hueco"></i>aprox.</span>`;
+    L.innerHTML = !e ? `<div class="ley-linea">${CAND.map((c) => `<span><i style="background:${color[c.k]}"></i>${c.corto}</span>`).join("")}${pie}</div>`
+      : `<b>${esc($("f-metrica").selectedOptions[0].textContent)}</b><div class="ley-rampa"><span>${pct(e.lo, 0)}</span>${e.R.map((c) => `<i style="background:${c}"></i>`).join("")}<span>${pct(e.hi, 0)}</span></div>`;
+    return;
+  }
   const tamano = `<div class="ley-pie">Tamaño del círculo = votantes del puesto.<br><span class="ley-fila" style="display:inline-flex"><i class="hueco"></i>Ubicación aproximada</span></div>`;
   if (!e) {
     const hay = new Set(visibles().map((p) => p.ganador.k));
@@ -232,6 +241,21 @@ function pintarPuesto() {
   $("cerrar-puesto").onclick = () => { estado.puesto = null; todo(false); };
 }
 
+/* ───────── Ficha del celular (abajo del mapa) ───────── */
+function pintarFicha() {
+  const f = $("ficha"), p = estado.puesto != null ? P[estado.puesto] : null, ver = MOVIL.matches && !!p;
+  f.hidden = !ver; $("mapa-caja").classList.toggle("con-ficha", ver);
+  if (!ver) return;
+  const partes = [...CAND.map((c) => ({ k: c.k, n: c.corto, v: p[c.k] })), { k: "resto", n: "Otros+bl.", v: p.resto }];
+  f.innerHTML = `<div class="ficha-cab"><h3>📍 ${esc(p.nombre)}</h3><button class="ficha-x" type="button" aria-label="Cerrar">×</button></div>
+    <p class="meta">${esc(p.municipio)} · ${fmt.format(p.votantes)} votantes · ${p.mesas} mesa${p.mesas === 1 ? "" : "s"}${p.precision === "aproximada" ? " · ubicación aproximada" : ""}</p>
+    <div class="apilada" role="img" aria-label="Reparto de los votos válidos">${partes.filter((o) => o.v >= 0.2).map((o) => `<i style="flex:${o.v} 0 0;background:${color[o.k]}"></i>`).join("")}</div>
+    <div class="ficha-vals">${partes.map((o) => `<span><span class="punto" style="background:${color[o.k]}"></span>${o.n} <b>${pct(o.v)}</b></span>`).join("")}</div>
+    <button class="ficha-mas" type="button">Ver detalle completo ↓</button>`;
+  f.querySelector(".ficha-x").onclick = () => { estado.puesto = null; todo(false); };
+  f.querySelector(".ficha-mas").onclick = () => $("puesto").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 /* ───────── Tabla ───────── */
 const COLS = [{ k: "nombre", t: "Puesto" }, { k: "municipio", t: "Municipio" }, { k: "mesas", t: "Mesas" }, { k: "votantes", t: "Votantes" },
   ...CAND.map((c) => ({ k: c.k, t: c.corto })), { k: "resto", t: "Otros+blanco" }, { k: "ganador", t: "Ganador" }];
@@ -253,7 +277,7 @@ $("buscar").oninput = tabla;
 
 /* ───────── Mapa ───────── */
 let mapa = null, capaMun = null, capaP = null;
-const radio = (v) => 3 + Math.sqrt(v) / 9;     // área ∝ votantes
+const radio = (v) => (MOVIL.matches ? 4.5 : 3) + Math.sqrt(v) / 9;     // área ∝ votantes (en celular un poco más grandes para tocarlos)
 function estiloPuesto(f) {
   const p = P[f.getProperty("id")], vis = (!estado.provincia || p.provincia === estado.provincia) && (!estado.municipio || p.municipio === estado.municipio) && p.votantes >= estado.min;
   if (!vis) return { visible: false };
@@ -280,8 +304,21 @@ function encuadrar() {
   const b = new google.maps.LatLngBounds();
   if (estado.puesto != null) { const p = P[estado.puesto]; mapa.panTo({ lat: p.lat, lng: p.lng }); if (mapa.getZoom() < 14) mapa.setZoom(15); return; }
   const ps = visibles(); (ps.length ? ps : P).forEach((p) => b.extend({ lat: p.lat, lng: p.lng }));
-  mapa.fitBounds(b, 40);
+  mapa.fitBounds(b, MOVIL.matches ? 12 : 40);
+  ajustarMovil(b);
 }
+/* Celular: fitBounds deja Santander pequeño (el zoom va por saltos); si cabe en el siguiente nivel, se acerca uno más */
+function ajustarMovil(b) {
+  if (!MOVIL.matches) return;
+  google.maps.event.addListenerOnce(mapa, "idle", () => {
+    const z = mapa.getZoom(), d = $("mapa"), ne = b.getNorthEast(), sw = b.getSouthWest();
+    if (z >= 15) return;
+    const yM = (lat) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / (2 * Math.PI), k = 256 * 2 ** (z + 1);
+    const w = ((ne.lng() - sw.lng()) / 360) * k, h = (yM(ne.lat()) - yM(sw.lat())) * k;
+    if (w <= d.clientWidth * 1.03 && h <= d.clientHeight * 1.03) { mapa.setCenter(b.getCenter()); mapa.setZoom(z + 1); }
+  });
+}
+
 async function iniciarMapa() {
   let clave;
   try { clave = (await (await fetch(CLAVE_URL, { cache: "no-store" })).json()).clave; if (!clave) throw 0; }
@@ -294,6 +331,7 @@ async function iniciarMapa() {
     s.async = true; s.onerror = mal; document.head.append(s);
   });
   mapa = new google.maps.Map($("mapa"), { center: { lat: 6.9, lng: -73.4 }, zoom: 8, mapTypeControl: true, streetViewControl: false, clickableIcons: false,
+    ...(MOVIL.matches ? { gestureHandling: "greedy", cameraControl: false, zoomControl: false } : {}),
     mapTypeControlOptions: { mapTypeIds: ["roadmap", "hybrid"] },
     styles: [{ featureType: "poi", stylers: [{ visibility: "off" }] }, { featureType: "transit", stylers: [{ visibility: "off" }] }] });
   $("mapa-msg").hidden = true;
@@ -303,8 +341,8 @@ async function iniciarMapa() {
   capaP = new google.maps.Data({ map: mapa });
   capaP.addGeoJson({ type: "FeatureCollection", features: P.map((p) => ({ type: "Feature", properties: { id: p.id }, geometry: { type: "Point", coordinates: [p.lng, p.lat] } })) });
   capaP.setStyle(estiloPuesto);
-  capaP.addListener("mouseover", (e) => { estado._hover = e.feature.getProperty("id"); capaP.overrideStyle(e.feature, estiloPuesto(e.feature)); tip(e, P[estado._hover]); });
-  capaP.addListener("mousemove", (e) => tip(e, P[e.feature.getProperty("id")]));
+  capaP.addListener("mouseover", (e) => { if (TACTIL.matches) return; estado._hover = e.feature.getProperty("id"); capaP.overrideStyle(e.feature, estiloPuesto(e.feature)); tip(e, P[estado._hover]); });
+  capaP.addListener("mousemove", (e) => !TACTIL.matches && tip(e, P[e.feature.getProperty("id")]));
   capaP.addListener("mouseout", (e) => { estado._hover = null; capaP.revertStyle(e.feature); $("tip").hidden = true; });
   capaP.addListener("click", (e) => elegir(e.feature.getProperty("id"), false));
   encuadrar();
@@ -312,8 +350,8 @@ async function iniciarMapa() {
 function elegir(id, mover) {
   estado.puesto = estado.puesto === id ? null : id;
   todo(false);
-  if (mover && estado.puesto != null) { encuadrar(); $("mapa-caja").scrollIntoView({ behavior: "smooth", block: "start" }); }
-  else if (estado.puesto != null) $("puesto").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (mover && estado.puesto != null) { encuadrar(); $("mapa-caja").scrollIntoView({ behavior: "smooth", block: MOVIL.matches ? "center" : "start" }); }
+  else if (estado.puesto != null && !MOVIL.matches) $("puesto").scrollIntoView({ behavior: "smooth", block: "nearest" });   // celular: se queda en el mapa
 }
 
 /* ───────── Filtros ───────── */
@@ -326,10 +364,11 @@ $("f-metrica").onchange = (e) => { estado.metrica = e.target.value; todo(false);
 $("f-min").onchange = (e) => { estado.min = +e.target.value; todo(false); };
 function todo(mover) {
   estado._esc = escala();
-  pintarLeyenda(); pintarResumen(); pintarPuesto(); tabla();
+  pintarLeyenda(); pintarResumen(); pintarPuesto(); pintarFicha(); tabla();
   if (capaP) { capaP.setStyle(estiloPuesto); capaMun.setStyle(estiloMun); }
   if (mover) encuadrar();
 }
+MOVIL.addEventListener("change", () => todo(false));   // girar el celular o cambiar el tamaño de la ventana
 todo(false);
 iniciarMapa();
 </script>

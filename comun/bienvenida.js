@@ -18,6 +18,8 @@
   .ss-x { position: absolute; top: 10px; right: 12px; border: 0; background: none; font-size: 22px; color: #888; cursor: pointer; line-height: 1; padding: 4px; }
   .ss-chip { position: fixed; right: 14px; bottom: 14px; z-index: 9998; display: flex; align-items: center; gap: 8px; background: #fff; color: #191919; border: 1px solid #e0e0e0; border-radius: 999px; padding: 6px 12px 6px 6px; font: 600 13px system-ui, sans-serif; box-shadow: 0 4px 14px rgba(0,0,0,.12); cursor: pointer; }
   .ss-chip img { width: 26px; height: 26px; }
+  .ss-chip.ss-en-pie { position: static; display: inline-flex; margin: 0; box-shadow: none; padding: 6px 14px 6px 6px; }
+  .ss-chip.ss-en-pie span { display: inline !important; }
   @keyframes ss-in { from { opacity: 0 } to { opacity: 1 } }
   @media (max-width: 600px) { .ss-chip span { display: none; } .ss-chip { padding: 6px; } }`;
   const st = document.createElement("style"); st.textContent = css; document.head.append(st);
@@ -49,7 +51,11 @@
     chip.className = "ss-chip"; chip.type = "button"; chip.title = "Hecho por Somos Simbióticos · síguenos";
     chip.innerHTML = `<img src="/logo.svg" alt=""><span>Somos Simbióticos</span>`;
     chip.onclick = abrir;
-    document.body.append(chip);
+    const pie = document.querySelector("footer");
+    if (pie && matchMedia("(max-width: 900px)").matches) {   // celular: al final de la página, para no tapar el mapa
+      chip.classList.add("ss-en-pie"); chip.querySelector("span").textContent = "Hecho por Somos Simbióticos · Síguenos";
+      const caja = document.createElement("div"); caja.style.cssText = "padding: 0 16px 28px"; caja.append(chip); pie.after(caja);
+    } else document.body.append(chip);
     abrir();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", iniciar); else iniciar();
