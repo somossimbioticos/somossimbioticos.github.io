@@ -4,35 +4,62 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Elecciones territoriales 2023 · Santander</title>
+<title>Elecciones en Santander · mapas de votos</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%97%B3%EF%B8%8F%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="estilo.css">
 <style>
   .portada { max-width: 1100px; margin: 0 auto; padding: 22px 20px; }
-  .cartas { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 16px; }
+  .cartas { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-top: 10px; }
   .carta { display: grid; gap: 6px; align-content: start; background: var(--superficie); border: 1px solid var(--borde); border-radius: 14px; padding: 18px; color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
   .carta:hover { border-color: var(--tinta); box-shadow: 0 4px 16px rgba(0,0,0,.08); }
   .carta .emo { font-size: 28px; }
   .carta h2 { margin: 0; font-size: 19px; }
   .carta p { margin: 0; font-size: 14.5px; }
   .carta small { color: var(--tinta2); font-size: 12.5px; }
-  .carta .ir { color: var(--acento); font-size: 14px; font-weight: 600; margin-top: 4px; }
+  .carta .ir { justify-self: start; margin-top: 6px; background: var(--tinta); color: #fff; font-size: 13.5px; font-weight: 700; padding: 7px 14px; border-radius: 999px; }
   .portada .nota { font-size: 14px; }
+  .portada h2.seccion { font-size: 17px; margin: 0; }
+  /* Presidenciales: franja llamativa arriba (texto blanco sobre azul oscuro → contraste ≥ 6:1) */
+  .presi { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; margin: 0 0 24px; padding: 18px 20px; border-radius: 16px; color: #fff;
+    background: linear-gradient(120deg, #1e3a8a 0%, #1d4ed8 55%, #5b3fd6 100%); box-shadow: 0 8px 24px rgba(29, 78, 216, .28); }
+  .presi-et { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; background: rgba(255,255,255,.18); padding: 3px 9px; border-radius: 999px; }
+  .presi h2 { margin: 6px 0 2px; font-size: 22px; }
+  .presi p { margin: 0; font-size: 14.5px; opacity: .92; }
+  .presi-bts { display: flex; flex-wrap: wrap; gap: 10px; }
+  .presi-bt { display: inline-flex; align-items: center; gap: 8px; background: #fff; color: #191919; text-decoration: none; font-weight: 700; font-size: 15.5px; padding: 12px 18px; border-radius: 12px;
+    box-shadow: 0 3px 10px rgba(0,0,0,.2); transition: transform .15s, box-shadow .15s; }
+  .presi-bt:hover, .presi-bt:focus-visible { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(0,0,0,.28); outline: none; }
+  .presi-bt .fl { color: #1d4ed8; }
+  @media (max-width: 600px) {
+    .portada { padding: 16px 14px 84px; }   /* espacio para el botón «Somos Simbióticos» */
+    .presi { padding: 16px; } .presi h2 { font-size: 19px; }
+    .presi-bts { width: 100%; } .presi-bt { flex: 1 1 100%; justify-content: center; }
+    .cartas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .carta { padding: 14px; } .carta h2 { font-size: 17px; } .carta p { font-size: 13.5px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .presi-bt { transition: none; } }
 </style>
 <script src="/comun/bienvenida.js" defer></script>
 </head>
 <body>
-<header><div><p class="ante">29 de octubre de 2023 · resultados por puesto de votación</p><h1>🗳️ Elecciones territoriales 2023 · Santander</h1>
-<p class="sub">87 municipios · 818 puestos de votación · 1.828.912 habilitados</p></div></header>
+<header><div><h1>🗳️ Elecciones en Santander</h1>
+<p class="sub">Mapas de votos por municipio y por puesto de votación</p></div></header>
 <div class="portada">
-  <p class="nota">Elige un cargo. En cada uno puedes ver todo Santander, una provincia, un municipio o un puesto de votación en el mapa, con los votos de cada candidato y partido.</p>
+  <section class="presi" aria-label="Elecciones presidenciales">
+    <div><span class="presi-et">Lo más reciente</span><h2>🇨🇴 Presidenciales 2026 en Santander</h2><p>Mira cómo votó cada municipio y cada puesto.</p></div>
+    <div class="presi-bts">
+      <a class="presi-bt" href="/votos-santander/">🗺️ Por municipio <span class="fl">→</span></a>
+      <a class="presi-bt" href="/puestos-santander/">📍 Por puesto de votación <span class="fl">→</span></a>
+    </div>
+  </section>
+  <h2 class="seccion">Territoriales 2023 · elige un cargo</h2>
+  <p class="nota" style="margin:2px 0 0">29 de octubre de 2023 · 818 puestos de votación</p>
   <div class="cartas">
-    <a class="carta" href="gobernacion/"><span class="emo">🏛️</span><h2>Gobernación</h2><p>Ganó <b>Juvenal Diaz Mateus</b> con 39,0 % de los votos válidos; 2.º Hector Guillermo Mantilla Rueda (19,2 %).</p><small>1.168.968 votantes · 9 candidatos</small><span class="ir">Ver mapa por municipio y puesto →</span></a>
-    <a class="carta" href="asamblea/"><span class="emo">🗂️</span><h2>Asamblea</h2><p>Lista más votada: <b>Centro Democrático</b> (13,2 %), luego Partido Liberal y Cambio Radical.</p><small>1.156.911 votantes · 16 listas · 203 candidatos</small><span class="ir">Ver mapa por municipio y puesto →</span></a>
-    <a class="carta" href="alcaldia/"><span class="emo">🏙️</span><h2>Alcaldías</h2><p>87 alcaldías: la mayoría las ganaron coaliciones o movimientos con nombre propio; el partido con más es <b>Centro Democrático</b> (4).</p><small>1.174.164 votantes · 434 candidatos</small><span class="ir">Ver mapa por municipio y puesto →</span></a>
-    <a class="carta" href="concejo/"><span class="emo">🏘️</span><h2>Concejos</h2><p>Sumando los 87 concejos, el partido más votado fue <b>Partido Liberal</b> (12,2 %).</p><small>1.156.635 votantes · 72 partidos y movimientos</small><span class="ir">Ver mapa por municipio y puesto →</span></a>
+    <a class="carta" href="gobernacion/"><span class="emo">🏛️</span><h2>Gobernación</h2><p>Ganó <b>Juvenal Diaz Mateus</b> · 39,0 %</p><span class="ir">Ver mapa →</span></a>
+    <a class="carta" href="asamblea/"><span class="emo">🗂️</span><h2>Asamblea</h2><p>Más votada: <b>Centro Democrático</b> · 13,2 %</p><span class="ir">Ver mapa →</span></a>
+    <a class="carta" href="alcaldia/"><span class="emo">🏙️</span><h2>Alcaldías</h2><p>Quién ganó en cada uno de los <b>87 municipios</b></p><span class="ir">Ver mapa →</span></a>
+    <a class="carta" href="concejo/"><span class="emo">🏘️</span><h2>Concejos</h2><p>Más votado: <b>Partido Liberal</b> · 12,2 %</p><span class="ir">Ver mapa →</span></a>
   </div>
-  <p class="nota" style="margin-top:18px">También: <a href="/votos-santander/" style="color:var(--acento)">presidenciales por municipio</a> · <a href="/puestos-santander/" style="color:var(--acento)">presidenciales por puesto</a>.</p>
 </div>
 </body>
 </html>
