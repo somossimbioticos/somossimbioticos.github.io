@@ -452,7 +452,7 @@ function tabla() {
         if (c.k === "vot") return `<td>${fmt.format(u.vot)}</td>`;
         if (c.k === "mv") { const x = votosDe(u, estado.metrica); return `<td class="mv">${x == null ? "–" : x === 0 ? '<span class="cero">0</span>' : fmt.format(x)}</td>`; }
         if (c.k === "gan") return `<td class="izq" style="min-width:150px">${g ? `<span class="punto" style="background:${colorDe(g, u)}"></span>${esc(g.n)}${g.sub && !local() ? `<small>${esc(g.sub)}</small>` : ""}` : ""}</td>`;
-        return `<td>${pct(valor(u, c.k))}</td>`;
+        return `<td>${pct(celda(u, c.k))}</td>`;
       }).join("")}</tr>`;
     }).join("") + "</tbody>";
   $("t-datos").querySelectorAll("th").forEach((th) => (th.onclick = () => {
