@@ -141,3 +141,14 @@ h2 .donde { font-size: 13px; font-weight: 400; color: var(--tinta2); }
   #b-lista { width: 100%; }
   .cab-tabla .derecha { width: 100%; } .cab-tabla .derecha input { flex: 1; min-width: 0; }
 }
+/* Leyenda: dónde está el valor más alto (clic para ir) */
+.ley-max { display: block; width: 100%; text-align: left; font: inherit; font-size: 12.5px; line-height: 1.35; color: var(--tinta); background: #f4f8fd; border: 1px solid #d6e4f5; border-radius: 7px; padding: 5px 8px; margin-top: 7px; cursor: pointer; }
+.ley-max small { color: var(--tinta2); font-size: 11.5px; }
+.ley-max:hover { background: #e6f0fb; }
+@media (max-width: 900px) { .ley-max { font-size: 12px; padding: 3px 7px; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
+.leyenda .ley-max b { display: inline; margin: 0; }
+.ley-escala { display: grid; gap: 2px; margin: 2px 0 3px; }
+.ley-escala i { display: block; height: 10px; }
+.ley-escala span:first-child i { border-radius: 4px 0 0 4px; }
+.ley-escala span:last-child i { border-radius: 0 4px 4px 0; }
+.ley-escala small { display: block; font-size: 10.5px; line-height: 1.2; text-align: center; white-space: nowrap; color: var(--tinta); margin-top: 2px; letter-spacing: -.1px; }
