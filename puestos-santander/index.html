@@ -30,6 +30,16 @@
   #mapa-msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--tinta2); text-align: center; padding: 20px; }
   .leyenda { position: absolute; left: 12px; bottom: 24px; background: rgba(255,255,255,.96); border: 1px solid var(--borde); border-radius: 10px; padding: 10px 12px; font-size: 13px; max-width: 250px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
   .leyenda b { display: block; margin-bottom: 6px; }
+  .ley-max { display: block; width: 100%; text-align: left; font: inherit; font-size: 12.5px; line-height: 1.35; color: var(--tinta); background: #f4f8fd; border: 1px solid #d6e4f5; border-radius: 7px; padding: 5px 8px; margin-top: 7px; cursor: pointer; }
+  .ley-max:hover { background: #e6f0fb; }
+  .ley-max small { color: var(--tinta2); font-size: 11.5px; }
+  .leyenda .ley-max b { display: inline !important; margin: 0 !important; font-size: inherit !important; }
+  .ley-escala { display: grid; gap: 2px; margin: 2px 0 3px; }
+  .ley-escala i { display: block; height: 10px; }
+  .ley-escala span:first-child i { border-radius: 4px 0 0 4px; }
+  .ley-escala span:last-child i { border-radius: 0 4px 4px 0; }
+  .ley-escala small { display: block; font-size: 10.5px; line-height: 1.2; text-align: center; white-space: nowrap; margin-top: 2px; letter-spacing: -.1px; }
+  @media (max-width: 900px) { .ley-max { font-size: 12px; padding: 3px 7px; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } }
   .ley-fila { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
   .ley-fila i { width: 13px; height: 13px; border-radius: 50%; flex: none; }
   .ley-fila i.hueco { background: #fff !important; border: 2px solid #666; }
@@ -210,24 +220,31 @@ function escala() {
   const cortes = [...new Set([0.2, 0.4, 0.6, 0.8].map((x) => red(q(x))))].filter((c) => c > mn && c <= mx);
   const n = cortes.length + 1, R = Array.from({ length: n }, (_, i) => R5[n === 1 ? 2 : Math.round((i * 4) / (n - 1))]);
   const lo = votos ? mn : Math.floor(mn * 10) / 10, hi = votos ? mx : Math.ceil(mx * 10) / 10;
-  return { R, cortes, lo, hi, votos, ceros, de: (p) => (p[estado.metrica] === 0 ? "#ffffff" : R[cortes.filter((c) => medida(p) >= c - 1e-9).length]) };
+  const umx = zona.filter((p) => p[estado.metrica] > 0).reduce((a, b) => (medida(b) > medida(a) ? b : a));
+  return { R, cortes, lo, hi, votos, ceros, abierto: cortes.length > 0, max: { u: umx, v: medida(umx) }, de: (p) => (p[estado.metrica] === 0 ? "#ffffff" : R[cortes.filter((c) => medida(p) >= c - 1e-9).length]) };
 }
 function filasEscala(e) {
-  if (e.votos) return e.R.map((c, i) => { const a = i ? e.cortes[i - 1] : e.lo, b = i === e.R.length - 1 ? e.hi : e.cortes[i] - 1; return { c, t: b > a ? `${fmt.format(a)} – ${fmt.format(b)} votos` : nVotos(a) }; });
-  const lim = [e.lo, ...e.cortes, e.hi];
-  return e.R.map((c, i) => ({ c, t: `${pct(lim[i])} – ${pct(lim[i + 1])}` }));
+  // el último rango queda abierto («X o más»): la leyenda dice aparte dónde está el máximo
+  const n = e.R.length;
+  if (e.votos) return e.R.map((c, i) => { const a = i ? e.cortes[i - 1] : e.lo, b = i === n - 1 ? e.hi : e.cortes[i] - 1; return { c, t: i === n - 1 && e.abierto ? `${fmt.format(a)} votos o más` : b > a ? `${fmt.format(a)} – ${fmt.format(b)} votos` : nVotos(a) }; });
+  const lim = [e.lo, ...e.cortes, e.hi], p = (v) => pct(v, Number.isInteger(v) ? 0 : 1);
+  return e.R.map((c, i) => ({ c, t: i === n - 1 && e.abierto ? `${p(lim[i])} o más` : `${p(lim[i])} – ${p(lim[i + 1])}` }));
 }
 const tituloEscala = () => `${enVotos() ? "Votos (≈)" : "% de los válidos"} · ${CN[estado.metrica].n}`;
 const colorDe = (p) => estado._esc ? estado._esc.de(p) : color[p.ganador.k];
 function pintarLeyenda() {
   const L = $("leyenda"), e = estado._esc; L.hidden = false;
+  const mx = e?.max?.u && estado.puesto !== e.max.u.id ? e.max : null, um = mx?.u;
+  const lineaMax = (corta) => !mx ? "" : `<button type="button" class="ley-max" id="ley-max">${corta ? "Máx." : "Máximo:"} <b>${e.votos ? `${fmt.format(mx.v)} votos` : pct(mx.v, 1)}</b> en ${esc(um.nombre)} (${esc(um.municipio)})${!e.votos && !corta ? ` <small>· ${fmt.format(um.votantes)} votantes</small>` : ""} ›</button>`;
+  const irMax = () => { const b = $("ley-max"); if (b) b.onclick = () => elegir(um.id, true); };
   if (MOVIL.matches) {
     const pie = `<span><i class="hueco"></i>aprox.</span>`;
-    const f = e ? filasEscala(e) : [], ext = (v) => (e.votos ? fmt.format(v) : pct(v, v < 10 ? 1 : 0));
+    // cada color con su rango debajo (antes: una sola barra «mínimo … máximo»)
+    const f = e ? filasEscala(e) : [], cortas = f.map((x) => x.t.replace(/\s?%/g, "").replace(/ votos?/g, "").replace(/ – /g, "–"));
     L.innerHTML = !e ? `<div class="ley-linea">${CAND.map((c) => `<span><i style="background:${color[c.k]}"></i>${c.corto}</span>`).join("")}${pie}</div>`
-      : `<b>${esc(tituloEscala())}</b>${f.length ? `<div class="ley-rampa"><span>${ext(e.lo)}</span>${e.R.map((c) => `<i style="background:${c}"></i>`).join("")}<span>${ext(e.hi)}</span></div>` : ""}`
-        + (e.ceros ? `<div class="ley-linea"><span><i class="cero"></i>${estado.ocultarCeros ? `${e.ceros} ocultos sin votos` : `sin votos (${e.ceros})`}</span></div>` : "");
-    return;
+      : `<b>${esc(tituloEscala())}</b>${f.length ? `<div class="ley-escala" style="grid-template-columns:repeat(${f.length},minmax(0,1fr))">${f.map((x, i) => `<span><i style="background:${x.c}"></i><small>${esc(cortas[i])}</small></span>`).join("")}</div>` : ""}`
+        + (e.ceros ? `<div class="ley-linea"><span><i class="cero"></i>${estado.ocultarCeros ? `${e.ceros} ocultos sin votos` : `sin votos (${e.ceros})`}</span></div>` : "") + lineaMax(true);
+    irMax(); return;
   }
   const tamano = `<div class="ley-pie">Tamaño del círculo = votantes del puesto.<br><span class="ley-fila" style="display:inline-flex"><i class="hueco"></i>Ubicación aproximada</span></div>`;
   if (!e) {
@@ -235,7 +252,8 @@ function pintarLeyenda() {
     L.innerHTML = "<b>Ganador en cada puesto</b>" + CAND.map((c) => `<div class="ley-fila"><i style="background:${color[c.k]}"></i><span>${c.n}${hay.has(c.k) ? "" : ' <small style="color:var(--tinta2)">· no gana aquí</small>'}</span></div>`).join("") + tamano;
   } else {
     L.innerHTML = `<b>${esc(tituloEscala())}</b>` + filasEscala(e).map((x) => `<div class="ley-fila"><i style="background:${x.c}"></i>${x.t}</div>`).join("")
-      + (e.ceros ? `<div class="ley-fila"><i class="cero"></i>${estado.ocultarCeros ? `Ocultos: ${e.ceros} puesto${e.ceros === 1 ? "" : "s"} sin votos` : `Sin ningún voto (${e.ceros} puesto${e.ceros === 1 ? "" : "s"})`}</div>` : "") + tamano;
+      + (e.ceros ? `<div class="ley-fila"><i class="cero"></i>${estado.ocultarCeros ? `Ocultos: ${e.ceros} puesto${e.ceros === 1 ? "" : "s"} sin votos` : `Sin ningún voto (${e.ceros} puesto${e.ceros === 1 ? "" : "s"})`}</div>` : "") + lineaMax(false) + tamano;
+    irMax();
   }
 }
 

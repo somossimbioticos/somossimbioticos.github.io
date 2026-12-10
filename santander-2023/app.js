@@ -150,7 +150,6 @@ const oculto = (u) => estado.ocultarCeros && esCero(u);
 function nombreOpcion() { return estado.metrica === "cand" ? candNombre() : etiqueta().replace(/^% /, ""); }
 function tituloMetrica() { return esOpcion(estado.metrica) ? (enVotos() ? "Votos de " : "% de ") + nombreOpcion() : etiqueta(); }
 const etiqueta = () => metricas().find((x) => x[0] === estado.metrica)?.[1] || "";
-const NICE = [0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25];
 function escala(unidades) {
   const m = estado.metrica;
   if (m === "ganador") return null;
@@ -163,30 +162,26 @@ function escala(unidades) {
   if (m === "cand" && estado.cand != null) { try { const pj = infoCand(estado.municipio ?? 0, estado.cand).pj; hue = CARGO === "asamblea" ? (SLOT[D.contiendas[0].findIndex((o) => o[1] === pj)] || VIOLETA) : PCOL.get(pj) || VIOLETA; } catch { /* sin datos aún */ } }
   const R5 = rampa(hue), cero = (u) => op && votosDe(u, m) === 0;
   if (!vals.length) return { R: [], lo: 0, hi: 0, cortes: [], d: 0, votos, ceros, nulos, hue, de: (u) => (cero(u) ? BLANCO0 : SIN) };
-  const mn = Math.min(...vals), mx = Math.max(...vals);
-  let R = R5, lo, hi, cortes, d = 0;
-  if (op) {                                                      // un candidato o lista: pocos puestos muy altos → cortes por cuantiles redondeados
-    const o = [...vals].sort((a, b) => a - b), q = (x) => o[Math.min(o.length - 1, Math.floor(x * o.length))];
-    const red = votos ? (x) => { if (x < 10) return Math.max(1, Math.round(x)); const e = 10 ** Math.floor(Math.log10(x)); return (Math.round((x / e) * 2) / 2) * e; }
-      : (x) => (x < 1 ? Math.max(0.1, Math.round(x * 10) / 10) : x < 10 ? Math.round(x * 2) / 2 : Math.round(x));
-    cortes = [...new Set([0.2, 0.4, 0.6, 0.8].map((x) => red(q(x))))].filter((c) => c > mn && c <= mx);
-    lo = votos ? mn : Math.floor(mn * 10) / 10; hi = votos ? mx : Math.ceil(mx * 10) / 10; d = votos ? 0 : 1;
-    const n = cortes.length + 1; R = Array.from({ length: n }, (_, i) => R5[n === 1 ? 2 : Math.round((i * 4) / (n - 1))]);
-  } else {
-    let paso = 25; lo = 0;
-    for (const s of NICE) { let l = Math.floor(mn / s) * s; if (l + 5 * s > 100) l = Math.max(0, 100 - 5 * s); if (l <= mn + 1e-9 && l + 5 * s >= mx - 1e-9) { paso = s; lo = l; break; } }
-    hi = lo + 5 * paso; d = paso < 1 ? 1 : 0; cortes = [1, 2, 3, 4].map((i) => lo + i * paso);
-  }
+  let mn = Infinity, mx = -Infinity, umx = null;
+  for (const u of unidades) { if (cero(u)) continue; const v = medida(u); if (v == null || !isFinite(v)) continue; if (v < mn) mn = v; if (v > mx) { mx = v; umx = u; } }
+  // cortes por cuantiles redondeados para todo; el último rango queda abierto («X o más») y la leyenda dice dónde está el máximo
+  const o = [...vals].sort((a, b) => a - b), q = (x) => o[Math.min(o.length - 1, Math.floor(x * o.length))];
+  const red = votos ? (x) => { if (x < 10) return Math.max(1, Math.round(x)); const e = 10 ** Math.floor(Math.log10(x)); return (Math.round((x / e) * 2) / 2) * e; }
+    : (x) => (x < 1 ? Math.max(0.1, Math.round(x * 10) / 10) : x < 10 ? Math.round(x * 2) / 2 : Math.round(x));
+  const cortes = [...new Set([0.2, 0.4, 0.6, 0.8].map((x) => red(q(x))))].filter((c) => c > mn && c <= mx);
+  const lo = votos ? mn : Math.floor(mn * 10) / 10, hi = votos ? mx : Math.ceil(mx * 10) / 10, d = votos ? 0 : 1;
+  const n = cortes.length + 1, R = Array.from({ length: n }, (_, i) => R5[n === 1 ? 2 : Math.round((i * 4) / (n - 1))]);
   const de = (u) => { if (cero(u)) return BLANCO0; const v = medida(u); return v == null ? SIN : R[cortes.filter((c) => v >= c - 1e-9).length]; };
-  return { R, lo, hi, cortes, d, votos, ceros, nulos, hue, de };
+  return { R, lo, hi, cortes, d, votos, ceros, nulos, hue, de, abierto: cortes.length > 0, max: umx && { u: umx, v: mx } };
 }
 function filasEscala(e) {                                       // [{c, t}] para la leyenda
   if (e.votos) {
     const n = e.R.length;
-    return e.R.map((c, i) => { const a = i ? e.cortes[i - 1] : e.lo, b = i === n - 1 ? e.hi : e.cortes[i] - 1; return { c, t: b > a ? `${fmt.format(a)} – ${fmt.format(b)} votos` : `${fmt.format(a)} voto${a === 1 ? "" : "s"}` }; });
+    return e.R.map((c, i) => { const a = i ? e.cortes[i - 1] : e.lo, b = i === n - 1 ? e.hi : e.cortes[i] - 1;
+      return { c, t: i === n - 1 && e.abierto ? `${fmt.format(a)} votos o más` : b > a ? `${fmt.format(a)} – ${fmt.format(b)} votos` : `${fmt.format(a)} voto${a === 1 ? "" : "s"}` }; });
   }
-  const lim = [e.lo, ...e.cortes, e.hi];
-  return e.R.map((c, i) => ({ c, t: `${pct(lim[i], e.d)} – ${pct(lim[i + 1], e.d)}` }));
+  const lim = [e.lo, ...e.cortes, e.hi], n = e.R.length, p = (v) => pct(v, Number.isInteger(v) ? 0 : e.d);
+  return e.R.map((c, i) => ({ c, t: i === n - 1 && e.abierto ? `${p(lim[i])} o más` : `${p(lim[i])} – ${p(lim[i + 1])}` }));
 }
 function colorUnidad(u) {
   if (estado._esc) return estado._esc.de(u);
@@ -218,22 +213,31 @@ function pintarLeyenda() {
   const L = $("leyenda"), e = estado._esc, pts = verPuestos(); L.hidden = false;
   const titulo = e ? tituloMetrica() : (CORP ? "Lista más votada en cada " : CARGO === "alcaldia" && !local() ? "Partido del ganador en cada " : "Ganador en cada ") + (pts ? "puesto" : "municipio");
   const que = pts ? "puestos" : "municipios", blanco = `background:#fff;border:1px solid #8c8c8c`;
-  const ceros = e && e.ceros ? (estado.ocultarCeros ? `Ocultos: ${fmt.format(e.ceros)} ${que} sin votos` : `Sin ningún voto (${fmt.format(e.ceros)} ${que})`) : "";
+  const queN = e?.ceros === 1 ? que.slice(0, -1) : que;
+  const ceros = e && e.ceros ? (estado.ocultarCeros ? `Ocultos: ${fmt.format(e.ceros)} ${queN} sin votos` : `Sin ningún voto (${fmt.format(e.ceros)} ${queN})`) : "";
   const cargando = esOpcion(estado.metrica) && estado.metrica === "cand" && !CAND && pts;
+  const mx = e?.max && !cargando && (e.max.u.tipo !== "puesto" || estado.puesto !== e.max.u.i) ? e.max : null, um = mx?.u;
+  const dondeMax = !mx ? "" : um.tipo === "puesto" ? `${um.n} (${UM[um.m].n})` : um.n;
+  const valMax = !mx ? "" : e.votos ? `${fmt.format(mx.v)} votos` : pct(mx.v, 1);
+  const lineaMax = (corta) => !mx ? "" : `<button type="button" class="ley-max" id="ley-max" title="Ir a ${esc(dondeMax)}">${corta ? "Máx." : "Máximo:"} <b>${valMax}</b> en ${esc(dondeMax)}${!e.votos && esOpcion(estado.metrica) && !corta && um.val ? ` <small>· ${fmt.format(um.val)} votos válidos</small>` : ""} ›</button>`;
+  const irMax = () => { const b = $("ley-max"); if (b) b.onclick = () => (um.tipo === "puesto" ? elegir(um.i, true) : entrarMunicipio(um.i, true, true)); };
   if (MOVIL.matches) {
     const hueco = pts ? `<span><i class="hueco"></i>aprox.</span>` : "";
     if (!e) { L.innerHTML = `<div class="ley-linea">${itemsGanador().map((x) => `<span><i style="background:${x.c}"></i>${esc(x.n)}</span>`).join("")}${hueco}</div>`; return; }
-    const ext = (v) => (e.votos ? fmt.format(v) : pct(v, e.d));
-    L.innerHTML = `<b>${esc(titulo)}</b>` + (cargando ? "<div>Cargando…</div>" : e.R.length ? `<div class="ley-rampa"><span>${ext(e.lo)}</span>${e.R.map((c) => `<i style="background:${c}"></i>`).join("")}<span>${ext(e.hi)}</span></div>` : "")
-      + (e.ceros ? `<div class="ley-linea">${estado.ocultarCeros ? `<span>${esc(ceros)}</span>` : `<span><i style="${blanco}"></i>0 votos (${fmt.format(e.ceros)})</span>`}</div>` : "");
-    return;
+    // cada color con su rango debajo (antes: una sola barra «mínimo … máximo»)
+    const cortas = filasEscala(e).map((x) => x.t.replace(/\s?%/g, "").replace(/ votos?/g, "").replace(/ – /g, "–"));
+    L.innerHTML = `<b>${esc(titulo)}${e.votos || titulo.includes("%") ? "" : " (%)"}</b>` + (cargando ? "<div>Cargando…</div>" : e.R.length ? `<div class="ley-escala" style="grid-template-columns:repeat(${e.R.length},minmax(0,1fr))">${e.R.map((c, i) => `<span><i style="background:${c}"></i><small>${esc(cortas[i])}</small></span>`).join("")}</div>` : "")
+      + (e.ceros ? `<div class="ley-linea">${estado.ocultarCeros ? `<span>${esc(ceros)}</span>` : `<span><i style="${blanco}"></i>0 votos (${fmt.format(e.ceros)})</span>`}</div>` : "")
+      + lineaMax(true);
+    irMax(); return;
   }
   const pie = pts ? `<div class="ley-pie">Tamaño del círculo = votantes del puesto.<br><span class="ley-fila" style="display:inline-flex"><i class="hueco"></i>Ubicación aproximada</span></div>` : "";
   const forma = pts ? "redondo" : "";
   if (!e) { L.innerHTML = `<b>${esc(titulo)}</b>` + itemsGanador().map((x) => `<div class="ley-fila"><i class="${forma}" style="background:${x.c}"></i><span>${esc(x.n)}</span></div>`).join("") + pie; return; }
   L.innerHTML = `<b>${esc(titulo)}</b>` + (cargando ? `<div class="ley-fila">Cargando votos por puesto…</div>` : filasEscala(e).map((x) => `<div class="ley-fila"><i class="${forma}" style="background:${x.c}"></i>${esc(x.t)}</div>`).join(""))
     + (e.ceros ? (estado.ocultarCeros ? `<div class="ley-fila" style="color:var(--tinta2)">${esc(ceros)}</div>` : `<div class="ley-fila"><i class="${forma}" style="${blanco}"></i>${esc(ceros)}</div>`) : "")
-    + (e.nulos && !cargando ? `<div class="ley-fila"><i class="${forma}" style="background:${SIN};border:1px solid #ccc"></i>No se presentó aquí</div>` : "") + pie;
+    + (e.nulos && !cargando ? `<div class="ley-fila"><i class="${forma}" style="background:${SIN};border:1px solid #ccc"></i>No se presentó aquí</div>` : "") + lineaMax(false) + pie;
+  irMax();
 }
 function candNombre() { try { return infoCand(estado.municipio ?? 0, estado.cand).n; } catch { return "candidato"; } }
 
