@@ -644,6 +644,91 @@ bq.onkeydown = (e) => {
   else if (e.key === "Escape") { bl.hidden = true; bq.setAttribute("aria-expanded", "false"); }
 };
 
+/* ───────── Buscador de candidatos (presidencia, gobernación, alcaldía): dónde están sus votantes, puesto por puesto ───────── */
+const BC = !CORP;
+if (BC) {
+  const caja = document.createElement("div");
+  caja.className = "buscador ancho-movil";
+  caja.innerHTML = `<label for="bc-q">🙋 Buscar candidato por nombre</label>
+    <input type="search" id="bc-q" placeholder="Escribe tu nombre o el de un candidato…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="bc-lista" aria-autocomplete="list">
+    <ul id="bc-lista" role="listbox" aria-label="Candidatos" hidden></ul>`;
+  $("b-puesto").closest(".buscador").after(caja);
+  const sel = document.createElement("div");                     // «Viendo a …» va encima del mapa (la barra de filtros es fija)
+  sel.id = "bc-sel"; sel.className = "bc-sel"; sel.hidden = true;
+  $("mapa-caja").before(sel);
+}
+let _idxC = null;
+function indiceCand() {                                           // [{c, j, a, n, pj, u, votos, puesto, t}]
+  if (_idxC) return _idxC;
+  _idxC = [];
+  CONT.forEach((x, c) => {
+    const u = PRES ? NAC : D.ambito === "dep" ? UD[x.a] : UM[x.a];
+    if (!u || (!PRES && !u.activo) || u.c !== c) return;
+    const orden = opciones(u);
+    x.o.forEach(([nom, pj], j) => {
+      if (!nom) return;
+      const lugar = PRES ? "" : D.ambito === "dep" ? u.n : lugarDe(u);
+      _idxC.push({ c, j, a: x.a, n: nom, pj, u, lugar, votos: u.v[j] || 0, puesto: orden.findIndex((o) => o.j === j) + 1,
+        t: llano(`${nom} ${PART[pj][0]} ${PART[pj][1]} ${lugar}`), tn: llano(nom) });
+    });
+  });
+  return _idxC;
+}
+function buscarCand(q) {
+  const ts = llano(q).split(/\s+/).filter(Boolean), q0 = ts.join(" ");
+  if (!ts.length) return [];
+  const enNombre = (r) => (ts.every((x) => r.tn.includes(x)) ? 1 : 0), empieza = (r) => (r.tn.startsWith(q0) ? 1 : 0);
+  return indiceCand().filter((r) => ts.every((x) => r.t.includes(x)))
+    .sort((a, b) => empieza(b) - empieza(a) || enNombre(b) - enNombre(a) || b.votos - a.votos).slice(0, 15);
+}
+const cargoDe = (r) => (PRES ? "Presidencia" : D.ambito === "dep" ? `Gobernación de ${r.lugar}` : `Alcaldía de ${r.lugar}`);
+const bcq = $("bc-q"), bcl = $("bc-lista");
+let bcRes = [], bcSel = -1;
+function pintarBusquedaCand() {
+  const q = bcq.value.trim();
+  bcRes = q.length >= 2 ? buscarCand(q) : [];
+  bcl.hidden = q.length < 2; bcq.setAttribute("aria-expanded", String(!bcl.hidden));
+  bcl.innerHTML = bcRes.length ? bcRes.map((r, k) => `<li role="option" data-k="${k}" class="${k === bcSel ? "activo" : ""}" aria-selected="${k === bcSel}">🙋 <b>${esc(r.n)}</b><small>${esc(cargoDe(r))} · ${esc(PART[r.pj][1])} · ${fmt.format(r.votos)} votos (${pct(r.u.val ? (r.votos / r.u.val) * 100 : null)}) · ${r.puesto === 1 ? "🏆 ganó" : r.puesto + ".º lugar"}</small></li>`).join("")
+    : `<li class="vacio">No encontré candidatos con «${esc(q)}». Prueba solo con un nombre o un apellido.</li>`;
+  bcl.querySelectorAll("li[data-k]").forEach((li) => { li.onpointerdown = (e) => e.preventDefault(); li.onclick = () => elegirCand(bcRes[+li.dataset.k]); });
+}
+function elegirCand(r) {
+  if (!r) return;
+  bcq.value = ""; bcl.hidden = true; bcSel = -1; bcq.setAttribute("aria-expanded", "false"); bcq.blur();
+  estado._elegida = true;
+  if (!PRES) { if (D.ambito === "dep") entrarDep(r.a, false); else entrarMunicipio(r.a, false); }
+  estado.puesto = null; estado.fichaU = null;
+  estado.metrica = "op:" + r.j;
+  if (!enMun()) { ponerNivel("puesto", true); estado.tabla = "puesto"; }
+  ordenarPorOpcion(); todo(true);
+  $("mapa-caja").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function pintarCandElegido() {                                   // recuadro «Viendo a …» con enlace para compartir
+  const box = $("bc-sel");
+  if (!box) return;
+  const A = alcance(), j = estado.metrica.startsWith("op:") ? +estado.metrica.slice(3) : null;
+  const r = j != null && A.c != null ? indiceCand().find((x) => x.c === A.c && x.j === j) : null;
+  box.hidden = !r;
+  if (!r) return;
+  box.innerHTML = `<span>Viendo a <b>${esc(r.n)}</b> · ${fmt.format(A.v[j] || 0)} votos${A === r.u ? "" : " en " + esc(nombreAlcance())}</span><button type="button" id="bc-copiar" title="Copiar el enlace de este mapa">🔗 Copiar enlace</button><button type="button" id="bc-quitar" title="Dejar de ver a este candidato" aria-label="Quitar">✕</button>`;
+  $("bc-copiar").onclick = async () => {
+    const b = $("bc-copiar");
+    try { await navigator.clipboard.writeText(location.href); b.textContent = "✅ Copiado"; } catch { prompt("Copia este enlace:", location.href); }
+    setTimeout(() => { if (b.isConnected) b.textContent = "🔗 Copiar enlace"; }, 2000);
+  };
+  $("bc-quitar").onclick = () => { estado.metrica = "ganador"; estado.ocultarCeros = false; todo(false); };
+}
+if (BC) {
+  bcq.oninput = () => { bcSel = -1; pintarBusquedaCand(); };
+  bcq.onfocus = () => { if (bcq.value.trim().length >= 2) pintarBusquedaCand(); };
+  bcq.onblur = () => setTimeout(() => { bcl.hidden = true; bcq.setAttribute("aria-expanded", "false"); }, 200);
+  bcq.onkeydown = (e) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); bcSel = Math.max(0, Math.min(bcRes.length - 1, bcSel + (e.key === "ArrowDown" ? 1 : -1))); pintarBusquedaCand(); }
+    else if (e.key === "Enter") { e.preventDefault(); elegirCand(bcRes[bcSel >= 0 ? bcSel : 0]); }
+    else if (e.key === "Escape") { bcl.hidden = true; bcq.setAttribute("aria-expanded", "false"); }
+  };
+}
+
 /* ───────── Descargar la tabla (CSV que abre Excel: «;» y coma decimal) ───────── */
 function descargar() {
   const modo = enMun() ? "puesto" : estado.tabla, filas = filasTabla(modo), A = alcance(), uno = A.c != null;
@@ -1015,6 +1100,7 @@ function escribirHash() {
   else if (estado.nivel !== "mun") h.set("n", estado.nivel);
   const base = h.toString();
   if (estado.puesto != null) h.set("p", estado.puesto);
+  if (estado.metrica.startsWith("op:")) h.set("o", estado.metrica.slice(3));
   const s = h.toString();
   history.replaceState(null, "", s ? "#" + s : location.pathname + location.search);
   document.querySelectorAll(".cargos a").forEach((a) => { const t = +a.dataset.anio === ANIO ? s : base; a.hash = t ? "#" + t : ""; });
@@ -1027,7 +1113,7 @@ function todo(mover) {
   $("f-unidad").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === estado.unidad)));
   $("f-ceros").checked = estado.ocultarCeros;
   estado._esc = escala(unidadesMapa());
-  pintarLeyenda(); pintarResumen(); pintarPuesto(); pintarCands(); pintarFicha(); tabla(); escribirHash(); avisoMapa();
+  pintarLeyenda(); pintarResumen(); pintarPuesto(); pintarCands(); pintarFicha(); tabla(); escribirHash(); avisoMapa(); pintarCandElegido();
   if (capaP) { capaP.pedir(); capaMun.setStyle(estiloMun); capaDep.setStyle(estiloDep); }
   if (mover) encuadrar();
   PC?.actualizar();
@@ -1037,5 +1123,7 @@ const nP = UM.filter((u) => u.activo && u.d !== EXT?.i).reduce((s, u) => s + u.p
 $("sub").textContent = `${fmt.format(nP)} puestos${EXT?.activo ? ` en Colombia + ${fmt.format(EXT.ms.reduce((s, m) => s + m.ps.length, 0))} en el exterior` : ""} · ${fmt.format(NAC.mesas)} mesas · ${fmt.format(NAC.hab)} habilitados · ${fmt.format(NAC.vot)} votantes (${pct((NAC.vot / NAC.hab) * 100)})`;
 if (enDep()) cargarCand(estado.dep);
 ajustarMetrica();
+{ const o = new URLSearchParams(location.hash.slice(1)).get("o");          // enlace compartido de un candidato
+  if (o != null && metricas().some((x) => x[0] === "op:" + o)) { estado.metrica = "op:" + o; estado._elegida = true; ordenarPorOpcion(); } }
 todo(false);
 iniciarMapa();
