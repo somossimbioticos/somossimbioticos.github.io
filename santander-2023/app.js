@@ -80,7 +80,7 @@ const estado = { provincia: "", municipio: null, puesto: null, fichaMun: null, m
 const aMapa = (arr) => { const m = new Map(); for (let k = 0; k < arr.length; k += 2) m.set(arr[k], arr[k + 1]); return m; };
 const CM = CARGO === "asamblea" ? D.candMun.map(aMapa) : null;
 let CAND = null;
-const cargaCand = CORP ? fetch(`../${CARGO}-cand.json`).then((r) => r.json()).then((x) => { x.est = x.est.map(aMapa); CAND = x; todo(false); }) : null;
+const cargaCand = CORP ? fetch(`../${CARGO}-cand.json`).then((r) => r.json()).then((x) => { x.est = x.est.map(aMapa); CAND = x; _idxC = null; todo(false); if (document.activeElement?.id === "bc-q") pintarBusquedaCand(); }) : null;
 function infoCand(mi, ci) {                                       // → {n, pj}
   const [n, opc] = CARGO === "asamblea" ? D.cands[ci] : CAND.mun[mi][ci];
   return { n, pj: D.contiendas[CARGO === "asamblea" ? 0 : mi][opc][1], opc };
@@ -653,8 +653,8 @@ $("f-unidad").querySelectorAll("button").forEach((b) => (b.onclick = () => { est
 $("f-ceros").onchange = (e) => { estado.ocultarCeros = e.target.checked; todo(false); };
 $("f-nivel").querySelectorAll("button").forEach((b) => (b.onclick = () => ponerNivel(b.dataset.v)));
 
-/* ───────── Buscador de candidatos (gobernación y alcaldía): dónde están sus votantes, puesto por puesto ───────── */
-const BC = CARGO === "gobernacion" || CARGO === "alcaldia";
+/* ───────── Buscador de candidatos por nombre (todos los cargos): dónde están sus votantes, puesto por puesto ───────── */
+const BC = true;
 if (BC) {
   const caja = document.createElement("div");
   caja.className = "buscador ancho-movil";
@@ -669,6 +669,17 @@ if (BC) {
 let _idxC = null;
 function indiceCand() {                                           // [{c, j, n, pj, u, lugar, votos, puesto, t, tn}]
   if (_idxC) return _idxC;
+  if (CORP) {                                                     // asamblea y concejo: votos preferentes de cada candidato
+    const cs = candidatos(P, false);
+    if (!cs) return [];
+    const pos = new Map(), de = new Map();
+    for (const c of cs) { const k = c.mi ?? -1; de.set(k, (de.get(k) || 0) + 1); pos.set(c, de.get(k)); }
+    for (const [ci, [n]] of (CARGO === "asamblea" ? D.cands : []).entries()) if (!cs.some((c) => c.ci === ci)) cs.push({ ...infoCand(0, ci), votos: 0, ci });
+    return (_idxC = cs.filter((c) => c.n).map((c) => {
+      const lugar = CARGO === "asamblea" ? "Santander" : UM[c.mi].n, k = c.mi ?? -1;
+      return { ...c, lugar, pos: pos.get(c) || de.get(k) || 0, de: de.get(k) || 0, t: llano(`${c.n} ${PART[c.pj][0]} ${PART[c.pj][1]} ${lugar}`), tn: llano(c.n) };
+    }));
+  }
   _idxC = [];
   const agregar = (u, c, lugar) => {
     const orden = opciones(u);
@@ -695,13 +706,18 @@ function pintarBusquedaCand() {
   const q = bcq.value.trim();
   bcRes = q.length >= 2 ? buscarCand(q) : [];
   bcl.hidden = q.length < 2; bcq.setAttribute("aria-expanded", String(!bcl.hidden));
-  bcl.innerHTML = bcRes.length ? bcRes.map((r, k) => `<li role="option" data-k="${k}" class="${k === bcSel ? "activo" : ""}" aria-selected="${k === bcSel}">🙋 <b>${esc(r.n)}</b><small>${CARGO === "gobernacion" ? "Gobernación de Santander" : "Alcaldía de " + esc(r.lugar)} · ${esc(PART[r.pj][1])} · ${fmt.format(r.votos)} votos (${pct(r.u.val ? (r.votos / r.u.val) * 100 : null)}) · ${r.puesto === 1 ? "🏆 ganó" : r.puesto + ".º lugar"}</small></li>`).join("")
+  if (CORP && !indiceCand().length) { bcl.innerHTML = `<li class="vacio">Cargando candidatos…</li>`; return; }
+  const cargoDe = (r) => ({ gobernacion: "Gobernación de Santander", asamblea: "Asamblea de Santander", alcaldia: "Alcaldía de " + r.lugar, concejo: "Concejo de " + r.lugar })[CARGO];
+  const detalle = (r) => CORP ? `${fmt.format(r.votos)} votos preferentes${r.votos ? ` · n.º ${r.pos} de ${fmt.format(r.de)}` : ""}`
+    : `${fmt.format(r.votos)} votos (${pct(r.u.val ? (r.votos / r.u.val) * 100 : null)}) · ${r.puesto === 1 ? "🏆 ganó" : r.puesto + ".º lugar"}`;
+  bcl.innerHTML = bcRes.length ? bcRes.map((r, k) => `<li role="option" data-k="${k}" class="${k === bcSel ? "activo" : ""}" aria-selected="${k === bcSel}">🙋 <b>${esc(r.n)}</b><small>${esc(cargoDe(r))} · ${esc(PART[r.pj][1])} · ${detalle(r)}</small></li>`).join("")
     : `<li class="vacio">No encontré candidatos con «${esc(q)}». Prueba solo con un nombre o un apellido.</li>`;
   bcl.querySelectorAll("li[data-k]").forEach((li) => { li.onpointerdown = (e) => e.preventDefault(); li.onclick = () => elegirCand(bcRes[+li.dataset.k]); });
 }
 function elegirCand(r) {
   if (!r) return;
   bcq.value = ""; bcl.hidden = true; bcSel = -1; bcq.setAttribute("aria-expanded", "false"); bcq.blur();
+  if (CORP) { verCandidato(r.ci, r.mi ?? null); return; }
   estado._metricaElegida = true;
   if (CARGO === "alcaldia" && estado.municipio !== r.c) entrarMunicipio(r.c, false);
   estado.puesto = null; estado.fichaMun = null;
@@ -713,19 +729,33 @@ function elegirCand(r) {
 function pintarCandElegido() {                                   // recuadro «Viendo a …» con enlace para compartir
   const box = $("bc-sel");
   if (!box) return;
+  if (CORP) {
+    const ver = estado.metrica === "cand" && estado.cand != null && (CARGO === "asamblea" || (CAND && local()));
+    box.hidden = !ver;
+    if (!ver) return;
+    const A = local() ? UM[estado.municipio] : TOTAL, area = CARGO === "asamblea" ? TOTAL : A;
+    const v = A === TOTAL && CM ? UM.reduce((s, u) => s + (CM[u.i].get(estado.cand) || 0), 0) : votosCand(A, estado.cand);
+    box.innerHTML = `<span>Viendo a <b>${esc(candNombre())}</b> · ${v == null ? "…" : fmt.format(v)} votos preferentes${A === area ? "" : " en " + esc(A.n)}</span>${botonesSel()}`;
+    enlazarSel();
+    return;
+  }
   const j = estado.metrica.startsWith("op:") ? +estado.metrica.slice(3) : null;
   const c = CARGO === "gobernacion" ? 0 : estado.municipio;
   const r = j != null && c != null ? indiceCand().find((x) => x.c === c && x.j === j) : null;
   box.hidden = !r;
   if (!r) return;
   const A = local() ? UM[estado.municipio] : TOTAL;
-  box.innerHTML = `<span>Viendo a <b>${esc(r.n)}</b> · ${fmt.format(A.v[j] || 0)} votos${A === r.u ? "" : " en " + esc(A.n)}</span><button type="button" id="bc-copiar" title="Copiar el enlace de este mapa">🔗 Copiar enlace</button><button type="button" id="bc-quitar" title="Dejar de ver a este candidato" aria-label="Quitar">✕</button>`;
+  box.innerHTML = `<span>Viendo a <b>${esc(r.n)}</b> · ${fmt.format(A.v[j] || 0)} votos${A === r.u ? "" : " en " + esc(A.n)}</span>${botonesSel()}`;
+  enlazarSel();
+}
+const botonesSel = () => `<button type="button" id="bc-copiar" title="Copiar el enlace de este mapa">🔗 Copiar enlace</button><button type="button" id="bc-quitar" title="Dejar de ver a este candidato" aria-label="Quitar">✕</button>`;
+function enlazarSel() {
   $("bc-copiar").onclick = async () => {
     const b = $("bc-copiar");
     try { await navigator.clipboard.writeText(location.href); b.textContent = "✅ Copiado"; } catch { prompt("Copia este enlace:", location.href); }
     setTimeout(() => { if (b.isConnected) b.textContent = "🔗 Copiar enlace"; }, 2000);
   };
-  $("bc-quitar").onclick = () => { estado.metrica = "ganador"; estado.ocultarCeros = false; todo(false); };
+  $("bc-quitar").onclick = () => { estado.metrica = "ganador"; estado.cand = null; estado.ocultarCeros = false; todo(false); };
 }
 if (BC) {
   bcq.oninput = () => { bcSel = -1; pintarBusquedaCand(); };
@@ -742,7 +772,9 @@ function escribirHash() {
   const h = new URLSearchParams();
   if (estado.puesto != null) h.set("p", estado.puesto); else if (local()) h.set("m", estado.municipio);
   const base = h.toString();                                    // los otros cargos solo heredan el lugar
-  if (BC && estado.metrica.startsWith("op:")) { h.set("o", estado.metrica.slice(3)); if (!local() && estado.nivel === "puesto") h.set("n", "puesto"); }
+  if (BC && estado.metrica.startsWith("op:")) h.set("o", estado.metrica.slice(3));
+  if (estado.metrica === "cand" && estado.cand != null) h.set("k", estado.cand);
+  if ((h.has("o") || h.has("k")) && !local() && estado.nivel === "puesto") h.set("n", "puesto");
   const s = h.toString();
   history.replaceState(null, "", s ? "#" + s : location.pathname + location.search);
   document.querySelectorAll(".cargos a").forEach((a) => (a.hash = base ? "#" + base : ""));
@@ -764,10 +796,10 @@ $("sub").textContent = `${fmt.format(P.length)} puestos · ${fmt.format(TOTAL.me
 ajustarMetrica();
 if (BC) {                                                       // enlace compartido de un candidato (#…&o=<opción>&n=puesto)
   const h = new URLSearchParams(location.hash.slice(1)), o = h.get("o");
-  if (o != null && metricas().some((x) => x[0] === "op:" + o)) {
-    estado.metrica = "op:" + o; estado._metricaElegida = true; ordenarPorOpcion();
-    if (h.get("n") === "puesto" && !local()) { ponerNivel("puesto", true); estado.tabla = "puesto"; }
-  }
+  const k = h.get("k");
+  if (o != null && metricas().some((x) => x[0] === "op:" + o)) { estado.metrica = "op:" + o; estado._metricaElegida = true; }
+  else if (CORP && k != null && metricas().some((x) => x[0] === "cand")) { estado.metrica = "cand"; estado.cand = +k; estado._metricaElegida = true; }
+  if (esOpcion(estado.metrica)) { ordenarPorOpcion(); if (h.get("n") === "puesto" && !local()) { ponerNivel("puesto", true); estado.tabla = "puesto"; } }
 }
 todo(false);
 iniciarMapa();

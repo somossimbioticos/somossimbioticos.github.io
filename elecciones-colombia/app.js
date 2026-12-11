@@ -161,7 +161,8 @@ function candidatos() {                                         // → [{n, pj, 
 function resolverPendiente() {                                  // candidato elegido en la lista nacional: se busca al cargar su departamento
   const q = estado._pend, x = cd();
   if (!q || !x || areaCand() !== q.area) return;
-  const ci = (x.cands[q.area] || []).findIndex(([n, opc]) => n === q.n && CONT[C_DE_AREA.get(q.area)].o[opc][1] === q.pj);
+  const ci = q.ci != null ? (x.cands[q.area]?.[q.ci] ? q.ci : -1)
+    : (x.cands[q.area] || []).findIndex(([n, opc]) => n === q.n && CONT[C_DE_AREA.get(q.area)].o[opc][1] === q.pj);
   estado._pend = null;
   if (ci >= 0) { estado.metrica = "cand"; estado.cand = ci; ordenarPorOpcion(); }
 }
@@ -438,7 +439,7 @@ function verCandidato(c) {
   if (CARGO === "asamblea") { if (estado.dep !== c.area) entrarDep(c.area, false); }
   else if (estado.municipio !== c.area) entrarMunicipio(c.area, false);
   estado.puesto = null; estado.fichaU = null;
-  if (c.ci == null) estado._pend = { area: c.area, n: c.n, pj: c.pj };
+  if (c.ci == null) estado._pend = { area: c.area, n: c.n, pj: c.pj, ci: c.k };
   else { estado.metrica = "cand"; estado.cand = c.ci; }
   resolverPendiente();
   if (!enMun()) { ponerNivel("puesto", true); estado.tabla = "puesto"; }
@@ -644,8 +645,16 @@ bq.onkeydown = (e) => {
   else if (e.key === "Escape") { bl.hidden = true; bq.setAttribute("aria-expanded", "false"); }
 };
 
-/* ───────── Buscador de candidatos (presidencia, gobernación, alcaldía): dónde están sus votantes, puesto por puesto ───────── */
-const BC = !CORP;
+/* ───────── Buscador de candidatos por nombre (todos los cargos): dónde están sus votantes, puesto por puesto ─────────
+   Presidencia, gobernación y alcaldía: candidatos de cada contienda. Asamblea y concejo: índice nacional aparte
+   (datos/cand/<cargo>-indice.json, de indice_candidatos.py), que se baja solo al tocar el buscador. */
+const BC = true;
+let IDXCORP = null, _cargandoIdx = null;
+function cargarIndice() {
+  if (!CORP || IDXCORP || _cargandoIdx) return;
+  _cargandoIdx = cargar(`../datos/cand/${CARGO}-indice.json`).then((x) => { IDXCORP = x; _idxC = null; if (document.activeElement === bcq) pintarBusquedaCand(); pintarCandElegido(); })
+    .catch(() => { _cargandoIdx = null; });
+}
 if (BC) {
   const caja = document.createElement("div");
   caja.className = "buscador ancho-movil";
@@ -660,6 +669,14 @@ if (BC) {
 let _idxC = null;
 function indiceCand() {                                           // [{c, j, a, n, pj, u, votos, puesto, t}]
   if (_idxC) return _idxC;
+  if (CORP) {
+    if (!IDXCORP) return [];
+    _idxC = IDXCORP.f.map(([n, a, ci, opc, votos, pos]) => {
+      const pj = CONT[C_DE_AREA.get(a)].o[opc][1], lugar = CARGO === "asamblea" ? UD[a].n : lugarDe(UM[a]);
+      return { a, ci, n, pj, lugar, votos, pos, de: IDXCORP.n[a], t: llano(`${n} ${PART[pj][0]} ${PART[pj][1]} ${lugar}`), tn: llano(n) };
+    });
+    return _idxC;
+  }
   _idxC = [];
   CONT.forEach((x, c) => {
     const u = PRES ? NAC : D.ambito === "dep" ? UD[x.a] : UM[x.a];
@@ -681,20 +698,24 @@ function buscarCand(q) {
   return indiceCand().filter((r) => ts.every((x) => r.t.includes(x)))
     .sort((a, b) => empieza(b) - empieza(a) || enNombre(b) - enNombre(a) || b.votos - a.votos).slice(0, 15);
 }
-const cargoDe = (r) => (PRES ? "Presidencia" : D.ambito === "dep" ? `Gobernación de ${r.lugar}` : `Alcaldía de ${r.lugar}`);
+const cargoDe = (r) => (PRES ? "Presidencia" : ({ gobernacion: "Gobernación", asamblea: "Asamblea", alcaldia: "Alcaldía", concejo: "Concejo" })[CARGO] + " de " + r.lugar);
 const bcq = $("bc-q"), bcl = $("bc-lista");
 let bcRes = [], bcSel = -1;
 function pintarBusquedaCand() {
   const q = bcq.value.trim();
   bcRes = q.length >= 2 ? buscarCand(q) : [];
   bcl.hidden = q.length < 2; bcq.setAttribute("aria-expanded", String(!bcl.hidden));
-  bcl.innerHTML = bcRes.length ? bcRes.map((r, k) => `<li role="option" data-k="${k}" class="${k === bcSel ? "activo" : ""}" aria-selected="${k === bcSel}">🙋 <b>${esc(r.n)}</b><small>${esc(cargoDe(r))} · ${esc(PART[r.pj][1])} · ${fmt.format(r.votos)} votos (${pct(r.u.val ? (r.votos / r.u.val) * 100 : null)}) · ${r.puesto === 1 ? "🏆 ganó" : r.puesto + ".º lugar"}</small></li>`).join("")
+  if (CORP && !IDXCORP) { cargarIndice(); bcl.innerHTML = `<li class="vacio">Cargando los candidatos de todo el país…</li>`; return; }
+  const detalle = (r) => CORP ? `${fmt.format(r.votos)} votos preferentes · n.º ${r.pos} de ${fmt.format(r.de)} candidatos`
+    : `${fmt.format(r.votos)} votos (${pct(r.u.val ? (r.votos / r.u.val) * 100 : null)}) · ${r.puesto === 1 ? "🏆 ganó" : r.puesto + ".º lugar"}`;
+  bcl.innerHTML = bcRes.length ? bcRes.map((r, k) => `<li role="option" data-k="${k}" class="${k === bcSel ? "activo" : ""}" aria-selected="${k === bcSel}">🙋 <b>${esc(r.n)}</b><small>${esc(cargoDe(r))} · ${esc(PART[r.pj][1])} · ${detalle(r)}</small></li>`).join("")
     : `<li class="vacio">No encontré candidatos con «${esc(q)}». Prueba solo con un nombre o un apellido.</li>`;
   bcl.querySelectorAll("li[data-k]").forEach((li) => { li.onpointerdown = (e) => e.preventDefault(); li.onclick = () => elegirCand(bcRes[+li.dataset.k]); });
 }
 function elegirCand(r) {
   if (!r) return;
   bcq.value = ""; bcl.hidden = true; bcSel = -1; bcq.setAttribute("aria-expanded", "false"); bcq.blur();
+  if (CORP) { verCandidato({ area: r.a, n: r.n, pj: r.pj, ci: null, k: r.ci }); return; }
   estado._elegida = true;
   if (!PRES) { if (D.ambito === "dep") entrarDep(r.a, false); else entrarMunicipio(r.a, false); }
   estado.puesto = null; estado.fichaU = null;
@@ -706,21 +727,34 @@ function elegirCand(r) {
 function pintarCandElegido() {                                   // recuadro «Viendo a …» con enlace para compartir
   const box = $("bc-sel");
   if (!box) return;
+  if (CORP) {
+    const ver = estado.metrica === "cand" && estado.cand != null && cd() && areaCand() != null;
+    box.hidden = !ver;
+    if (!ver) return;
+    const A = alcance(), area = CARGO === "asamblea" ? UD[estado.dep] : UM[estado.municipio];
+    box.innerHTML = `<span>Viendo a <b>${esc(candNombre())}</b> · ${fmt.format(votosCand(A, estado.cand) || 0)} votos preferentes${A === area ? "" : " en " + esc(nombreAlcance())}</span>${botonesSel()}`;
+    enlazarSel();
+    return;
+  }
   const A = alcance(), j = estado.metrica.startsWith("op:") ? +estado.metrica.slice(3) : null;
   const r = j != null && A.c != null ? indiceCand().find((x) => x.c === A.c && x.j === j) : null;
   box.hidden = !r;
   if (!r) return;
-  box.innerHTML = `<span>Viendo a <b>${esc(r.n)}</b> · ${fmt.format(A.v[j] || 0)} votos${A === r.u ? "" : " en " + esc(nombreAlcance())}</span><button type="button" id="bc-copiar" title="Copiar el enlace de este mapa">🔗 Copiar enlace</button><button type="button" id="bc-quitar" title="Dejar de ver a este candidato" aria-label="Quitar">✕</button>`;
+  box.innerHTML = `<span>Viendo a <b>${esc(r.n)}</b> · ${fmt.format(A.v[j] || 0)} votos${A === r.u ? "" : " en " + esc(nombreAlcance())}</span>${botonesSel()}`;
+  enlazarSel();
+}
+const botonesSel = () => `<button type="button" id="bc-copiar" title="Copiar el enlace de este mapa">🔗 Copiar enlace</button><button type="button" id="bc-quitar" title="Dejar de ver a este candidato" aria-label="Quitar">✕</button>`;
+function enlazarSel() {
   $("bc-copiar").onclick = async () => {
     const b = $("bc-copiar");
     try { await navigator.clipboard.writeText(location.href); b.textContent = "✅ Copiado"; } catch { prompt("Copia este enlace:", location.href); }
     setTimeout(() => { if (b.isConnected) b.textContent = "🔗 Copiar enlace"; }, 2000);
   };
-  $("bc-quitar").onclick = () => { estado.metrica = "ganador"; estado.ocultarCeros = false; todo(false); };
+  $("bc-quitar").onclick = () => { estado.metrica = "ganador"; estado.cand = null; estado.ocultarCeros = false; todo(false); };
 }
 if (BC) {
   bcq.oninput = () => { bcSel = -1; pintarBusquedaCand(); };
-  bcq.onfocus = () => { if (bcq.value.trim().length >= 2) pintarBusquedaCand(); };
+  bcq.onfocus = () => { cargarIndice(); if (bcq.value.trim().length >= 2) pintarBusquedaCand(); };
   bcq.onblur = () => setTimeout(() => { bcl.hidden = true; bcq.setAttribute("aria-expanded", "false"); }, 200);
   bcq.onkeydown = (e) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); bcSel = Math.max(0, Math.min(bcRes.length - 1, bcSel + (e.key === "ArrowDown" ? 1 : -1))); pintarBusquedaCand(); }
@@ -1101,6 +1135,7 @@ function escribirHash() {
   const base = h.toString();
   if (estado.puesto != null) h.set("p", estado.puesto);
   if (estado.metrica.startsWith("op:")) h.set("o", estado.metrica.slice(3));
+  if (estado.metrica === "cand" && estado.cand != null) h.set("k", estado.cand);
   const s = h.toString();
   history.replaceState(null, "", s ? "#" + s : location.pathname + location.search);
   document.querySelectorAll(".cargos a").forEach((a) => { const t = +a.dataset.anio === ANIO ? s : base; a.hash = t ? "#" + t : ""; });
@@ -1124,6 +1159,8 @@ $("sub").textContent = `${fmt.format(nP)} puestos${EXT?.activo ? ` en Colombia +
 if (enDep()) cargarCand(estado.dep);
 ajustarMetrica();
 { const o = new URLSearchParams(location.hash.slice(1)).get("o");          // enlace compartido de un candidato
-  if (o != null && metricas().some((x) => x[0] === "op:" + o)) { estado.metrica = "op:" + o; estado._elegida = true; ordenarPorOpcion(); } }
+  if (o != null && metricas().some((x) => x[0] === "op:" + o)) { estado.metrica = "op:" + o; estado._elegida = true; ordenarPorOpcion(); }
+  const k = new URLSearchParams(location.hash.slice(1)).get("k");
+  if (CORP && k != null && areaCand() != null) { estado._pend = { area: areaCand(), ci: +k }; resolverPendiente(); } }
 todo(false);
 iniciarMapa();
