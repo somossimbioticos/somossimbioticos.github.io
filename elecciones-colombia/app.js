@@ -8,7 +8,7 @@ const CLAVE_URL = "https://ubaxnpleinqeenvkrutk.supabase.co/functions/v1/mapa-co
 const CARGO = document.body.dataset.cargo;
 const PRES = CARGO === "presidencia", CORP = CARGO === "asamblea" || CARGO === "concejo";
 const ANIO = PRES ? 2026 : 2023;
-const SLOT = ["#257de0", "#f47230", "#00b894", "#f2a600"], GRIS = "#8c8c8c", CBLANCO = "#cfcfcf", VIOLETA = "#6a4ce2", SIN = "#e9e9e9", BLANCO0 = "#ffffff";
+const SLOT = ["#257de0", "#f47230", "#00b894", "#f2a600", "#d6336c", "#2b9fb3", "#8a5a2b", "#9c36b5", "#4c8c2b", "#1f3f8f", "#c0392b", "#9aa300", "#e67ab0", "#006d5b", "#ff9f80", "#5c6bc0"], GRIS = "#8c8c8c", CBLANCO = "#cfcfcf", VIOLETA = "#6a4ce2", SIN = "#e9e9e9", BLANCO0 = "#ffffff";
 const $ = (id) => document.getElementById(id);
 const MOVIL = matchMedia("(max-width: 900px)"), TACTIL = matchMedia("(hover: none)");
 let PC = null;                                                  // pantalla completa (comun/completa.js)
@@ -96,7 +96,7 @@ const alcance = () => (enMun() ? UM[estado.municipio] : enDep() ? UD[estado.dep]
 const unico = () => alcance().c != null;                       // todo lo que se mira es una sola contienda
 const nombreAlcance = () => (enMun() ? UM[estado.municipio].n : enDep() ? UD[estado.dep].n : "toda Colombia");
 
-/* ───────── Colores: 4 con color propio (el resto gris), siempre el mismo para la misma opción dentro de lo que se mira ───────── */
+/* ───────── Colores: hasta 16 con color propio (los demás en gris, pero siempre con su nombre en listas y leyenda), siempre el mismo para la misma opción dentro de lo que se mira ───────── */
 let PCOL = new Map(), _pcol = null;
 function contiendasEn() {
   return CONT.map((x, c) => ({ ...x, c })).filter((x) => D.ambito === "nac" || !enDep()
@@ -109,9 +109,9 @@ function colores() {
   _pcol = k; PCOL = new Map();
   if (PRES) return;
   const A = alcance();
-  if (CORP || A.c != null) { opciones(A).slice(0, 4).forEach((o, i) => PCOL.set(o.pj, SLOT[i])); return; }
+  if (CORP || A.c != null) { opciones(A).slice(0, SLOT.length).forEach((o, i) => PCOL.set(o.pj, SLOT[i])); return; }
   const g = ganadas(), min = g.size > 8 ? 2 : 1, vot = new Map(opciones(A).map((o) => [o.pj, o.votos]));
-  [...g].filter(([, n]) => n >= min).sort((a, b) => b[1] - a[1] || (vot.get(b[0]) || 0) - (vot.get(a[0]) || 0)).slice(0, 4).forEach(([pj], i) => PCOL.set(pj, SLOT[i]));
+  [...g].filter(([, n]) => n >= min).sort((a, b) => b[1] - a[1] || (vot.get(b[0]) || 0) - (vot.get(a[0]) || 0)).slice(0, SLOT.length).forEach(([pj], i) => PCOL.set(pj, SLOT[i]));
 }
 function colorDe(o, u) {
   if (PRES) return SLOT[o.j] || GRIS;
@@ -178,7 +178,7 @@ function metricas() {
   } else if (!CORP) L.push(["ganador", "Partido del ganador"], ["fuerza", "% del ganador"], ["margen", "Ventaja del ganador sobre el 2.º"]);
   else {
     L.push(["ganador", "Lista más votada"]);
-    opciones(A).slice(0, 15).forEach((o) => L.push(["par:" + o.pj, "% " + o.n]));
+    opciones(A).forEach((o) => L.push(["par:" + o.pj, "% " + o.n]));
     if (uno && areaCand() != null) L.push(["cand", "% de un candidato…"]);
   }
   L.push(["particip", "Participación"], ["blanco", "Voto en blanco"], ["nulos", "Votos nulos"], ["nomarc", "Tarjetas no marcadas"]);
@@ -280,13 +280,15 @@ const unidadesMapa = () => ({ puesto: puestosVisibles, mun: munVisibles, dep: de
 
 /* ───────── Leyenda ───────── */
 function itemsGanador() {
-  const A = alcance();
-  if (PRES || unico() && !CORP) {
-    const ops = opciones(A), top = ops.slice(0, 4).map((o) => ({ n: MOVIL.matches ? cortoN(o) : o.n, c: colorDe(o, A) }));
-    return ops.length > 4 ? [...top, { n: "Otros candidatos", c: GRIS }] : top;
-  }
-  const top = [...PCOL].map(([pj, c]) => ({ n: PART[pj][1], c }));
-  return [...top, { n: CORP ? "Otros partidos" : "Otros partidos, coaliciones y movimientos", c: GRIS }];
+  // solo lo que de verdad aparece pintado: quien gana en al menos un lugar del mapa, de más a menos lugares ganados
+  const n = new Map(), muestra = new Map();
+  for (const u of unidadesMapa()) { if (u.sd || !u.val || oculto(u)) continue; const o = opciones(u)[0]; if (!o) continue;
+    const k = PRES || CORP || (u.c != null && unico()) ? (PRES ? "j" + o.j : CORP ? "p" + o.pj : "j" + o.j) : "p" + o.pj;
+    n.set(k, (n.get(k) || 0) + 1); if (!muestra.has(k)) muestra.set(k, [o, u]); }
+  const it = [...n].sort((a, b) => b[1] - a[1]).map(([k, c]) => { const [o, u] = muestra.get(k); const multi = !PRES && !CORP && !(u.c != null && unico());
+    return { n: multi ? PART[o.pj][1] : MOVIL.matches ? cortoN(o) : o.n, c: colorDe(o, u), k: c }; });
+  const conColor = it.filter((x) => x.c !== GRIS), grises = it.filter((x) => x.c === GRIS);
+  return grises.length ? [...conColor, { n: `${fmt.format(grises.length)} ${CORP ? "listas" : !PRES && !unico() ? "partidos o coaliciones" : "candidatos"} más (toca un lugar gris para ver cuál)`, c: GRIS }] : conColor;
 }
 function pintarLeyenda() {
   const L = $("leyenda"), e = estado._esc, nv = nivelVisto(), pts = nv === "puesto"; L.hidden = false;
@@ -329,20 +331,22 @@ function metricaDe(o, u) {
   if (ids.has("par:" + o.pj) && (CORP || u.c == null)) return "par:" + o.pj;
   return u.c != null && ids.has("op:" + o.j) ? "op:" + o.j : null;
 }
-function barrasDe(u, cuantas = 8) {
-  const ops = opciones(u), top = ops.slice(0, cuantas), resto = ops.slice(cuantas), val = u.val || 1;
-  const filas = top.map((o) => ({ n: o.n, sub: o.sub, c: colorDe(o, u), v: (o.votos / val) * 100, m: metricaDe(o, u), x: o.votos }));
-  if (resto.length) { const x = resto.reduce((s, o) => s + o.votos, 0); filas.push({ n: `Otros (${resto.length})`, sub: "", c: GRIS, v: (x / val) * 100, x }); }
-  filas.push({ n: "Voto en blanco", sub: "", c: CBLANCO, v: (u.bl / val) * 100, m: "blanco", x: u.bl });
-  const max = Math.max(...filas.map((f) => f.v));
-  return filas.map((f) => barra(f.n, f.sub, f.c, f.v, max, f.m, null, f.x)).join("");
+const VISIBLES = 15;
+function plegar(html, total, que) {
+  if (total <= 30) return html.join("");                  // una sola contienda (máx. 25 listas): todas a la vista
+  return html.slice(0, VISIBLES).join("") + `<details class="mas-barras"><summary>Ver ${que} restantes (${fmt.format(total - VISIBLES)})</summary>${html.slice(VISIBLES).join("")}</details>`;
+}
+function barrasDe(u) {
+  const ops = opciones(u), val = u.val || 1;
+  const filas = ops.map((o) => ({ n: o.n, sub: o.sub, c: colorDe(o, u), v: (o.votos / val) * 100, m: metricaDe(o, u), x: o.votos }));
+  const max = Math.max(...filas.map((f) => f.v), (u.bl / val) * 100);
+  const html = filas.map((f) => barra(f.n, f.sub, f.c, f.v, max, f.m, null, f.x));
+  return plegar(html, html.length, u.c == null ? "los partidos" : CORP ? "las listas" : "los candidatos") + barra("Voto en blanco", "", CBLANCO, (u.bl / val) * 100, max, "blanco", null, u.bl);
 }
 function ganadasBarras() {
-  const g = ganadas(), con = [...g].filter(([pj]) => PCOL.has(pj)).sort((a, b) => b[1] - a[1]), resto = [...g].filter(([pj]) => !PCOL.has(pj));
-  const filas = con.map(([pj, n]) => ({ n: PART[pj][1], c: PCOL.get(pj), v: n }));
-  if (resto.length) filas.push({ n: "Otros partidos, coaliciones y movimientos", sub: `${resto.length} distintos`, c: GRIS, v: resto.reduce((s, x) => s + x[1], 0) });
+  const filas = [...ganadas()].sort((a, b) => b[1] - a[1] || PART[a[0]][1].localeCompare(PART[b[0]][1], "es")).map(([pj, n]) => ({ n: PART[pj][1], c: PCOL.get(pj) || GRIS, v: n }));
   const max = Math.max(...filas.map((f) => f.v));
-  return filas.map((f) => barra(f.n, f.sub, f.c, f.v, max, null, `${f.v}`)).join("");
+  return plegar(filas.map((f) => barra(f.n, "", f.c, f.v, max, null, `${f.v}`)), filas.length, "los partidos y coaliciones");
 }
 
 /* ───────── Recuadro «votos de la opción elegida» ───────── */
@@ -388,7 +392,7 @@ function pintarResumen() {
     </div>
     ${ganPorPartido ? `<h3 class="h3">${CARGO === "alcaldia" ? "Alcaldías" : "Gobernaciones"} ganadas por partido</h3>${ganadasBarras()}
       <p class="nota" style="margin:10px 0 0">Muchos ganaron con coaliciones o movimientos con nombre propio, no con la etiqueta de un partido nacional. Elige un ${CARGO === "alcaldia" ? "municipio" : "departamento"} para ver a sus candidatos.</p>`
-      : `<h3 class="h3">${A.c == null ? `Votos por partido (suma de ${CUERPO})` : CORP ? "Votos por lista (% de los votos válidos)" : "% de los votos válidos"}</h3>${barrasDe(A, A.c == null ? 10 : 9)}`}
+      : `<h3 class="h3">${A.c == null ? `Votos por partido (suma de ${CUERPO})` : CORP ? "Votos por lista (% de los votos válidos)" : "% de los votos válidos"}</h3>${barrasDe(A)}`}
     <p class="nota" style="margin:8px 0 0">Votos válidos: ${fmt.format(A.val)} (incluye el voto en blanco). Nulos: ${pct((A.nul / A.vot) * 100)} y tarjetas no marcadas: ${pct((A.nm / A.vot) * 100)} de los votantes.${!ganPorPartido ? " Toca una barra para verla en el mapa." : ""}</p>
     ${um?.parcial ? `<div class="aviso-aprox">La Registraduría no publicó los votos por puesto de este concejo (solo el total del municipio). Por eso los puestos salen en gris.</div>` : ""}
     ${ext}
@@ -472,7 +476,7 @@ function pintarPuesto() {
         <div class="cifra"><small>Participación</small><b>${p.hab ? pct((p.vot / p.hab) * 100) : "–"}</b></div>
         <div class="cifra"><small>Mesas</small><b>${p.mesas}</b></div></div>
       <h3 class="h3">${PRES ? "Votos de cada candidato" : CORP ? "Votos por lista" : "Votos de cada candidato"} (% de los válidos)</h3>
-      ${barrasDe(p, 20)}
+      ${barrasDe(p)}
       <div class="datos-puesto">${dato("Habilitados", fmt.format(p.hab))}${dato("Votantes", fmt.format(p.vot))}${dato("Votos válidos", fmt.format(p.val))}${dato("En blanco", `${fmt.format(p.bl)} · ${pct((p.bl / (p.val || 1)) * 100)}`)}${dato("Nulos", `${fmt.format(p.nul)} · ${pct((p.nul / (p.vot || 1)) * 100)}`)}${dato("No marcadas", `${fmt.format(p.nm)} · ${pct((p.nm / (p.vot || 1)) * 100)}`)}${p.cod ? dato("Código del puesto", esc(p.cod)) : ""}</div>
       ${p.lat != null && p.pr === "e" ? `<p style="margin:10px 0 0"><a class="enlace" href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}" target="_blank" rel="noopener">Ver el sitio en Google Maps ↗</a></p>` : ""}
       ${AVISO[p.pr] && um.d !== EXT?.i ? `<div class="aviso-aprox">${AVISO[p.pr]}</div>` : ""}`;
@@ -494,10 +498,9 @@ function pintarFicha() {
     f.innerHTML = `<div class="ficha-cab"><h3>📍 ${esc(u.n)}</h3>${cerrar}</div><p class="meta">${lugar} · sin votos publicados por puesto</p>`;
   } else {
     const ops = opciones(u), val = u.val || 1;
-    const partes = ops.slice(0, 4).map((o) => ({ n: cortoN(o), c: colorDe(o, u), v: (o.votos / val) * 100, x: o.votos }));
-    const resto = ops.slice(4).reduce((s, o) => s + o.votos, 0);
-    if (resto) partes.push({ n: "Otros", c: GRIS, v: (resto / val) * 100, x: resto });
-    partes.push({ n: "Blanco", c: CBLANCO, v: (u.bl / val) * 100, x: u.bl });
+    const todas = ops.map((o) => ({ n: cortoN(o), c: colorDe(o, u), v: (o.votos / val) * 100, x: o.votos }));
+    const blanco = { n: "Blanco", c: CBLANCO, v: (u.bl / val) * 100, x: u.bl }, verN = 6;
+    const partes = [...todas.slice(0, verN), blanco], masN = Math.max(0, todas.length - verN);
     const vo = esOpcion(estado.metrica) ? votosDe(u, estado.metrica) : null;
     const dest = !estado._esc ? "" : esOpcion(estado.metrica)
       ? `<p class="meta foco-mini"><b>${esc(nombreOpcion())}: ${vo == null ? "no se presentó" : `${fmt.format(vo)} votos · ${pct(valor(u, estado.metrica))}`}</b></p>`
@@ -507,8 +510,8 @@ function pintarFicha() {
       : `<button class="ficha-mas" type="button" id="ficha-detalle">Ver detalle completo ↓</button>`;
     f.innerHTML = `<div class="ficha-cab"><h3>${p ? "📍 " : ""}${esc(u.n)}</h3>${cerrar}</div>
       <p class="meta">${lugar} · ${fmt.format(u.vot)} votantes · particip. ${u.hab ? pct((u.vot / u.hab) * 100) : "–"}${p && p.pr === "a" ? " · ubicación aproximada" : ""}</p>${p?.dir ? `<p class="meta">📌 ${esc(p.dir)}</p>` : ""}${dest}
-      <div class="apilada" role="img" aria-label="Reparto de los votos válidos">${partes.filter((o) => o.v >= 0.2).map((o) => `<i style="flex:${o.v} 0 0;background:${o.c}"></i>`).join("")}</div>
-      <div class="ficha-vals">${partes.map((o) => `<span><span class="punto" style="background:${o.c}"></span>${esc(o.n.length > 22 ? o.n.slice(0, 21) + "…" : o.n)} <b>${pct(o.v)}</b> <small>(${fmt.format(o.x)})</small></span>`).join("")}</div>
+      <div class="apilada" role="img" aria-label="Reparto de los votos válidos">${[...todas, blanco].filter((o) => o.v >= 0.2).map((o) => `<i style="flex:${o.v} 0 0;background:${o.c}"></i>`).join("")}</div>
+      <div class="ficha-vals">${partes.map((o) => `<span><span class="punto" style="background:${o.c}"></span>${esc(o.n.length > 22 ? o.n.slice(0, 21) + "…" : o.n)} <b>${pct(o.v)}</b> <small>(${fmt.format(o.x)})</small></span>`).join("")}${masN ? `<span class="ficha-mas-n">+ ${masN} más con sus votos en «Detalle»</span>` : ""}</div>
       ${botones}`;
     $("ficha-detalle").onclick = () => {
       if (u.tipo === "dep") { entrarDep(u.i, false); setTimeout(() => irA($("resumen")), 50); }
@@ -840,11 +843,11 @@ function tip(e, u) {
     const dest = !estado._esc ? "" : esOpcion(estado.metrica)
       ? `<div class="dest">${esc(nombreOpcion())}: ${vo == null ? "no se presentó aquí" : vo === 0 ? "<b>0 votos</b> (ninguno aquí)" : `<b>${fmt.format(vo)} votos</b> · ${pct(valor(u, estado.metrica))}`}</div>`
       : `<div class="dest">${esc(etiqueta())}: <b>${pct(valor(u, estado.metrica))}</b></div>`;
-    const resto = ops.slice(5).reduce((s, o) => s + o.votos, 0);
+    const verT = ops.length <= 16 ? ops.length : 12, masT = ops.length - verT;
     const lugar = u.tipo === "puesto" ? `${esc(UM[u.m].n)}${enDep() || UM[u.m].n === UD[UM[u.m].d].n ? "" : " (" + esc(UD[UM[u.m].d].n) + ")"}${u.co ? " · " + esc(u.co) : ""} · ${u.mesas} ${u.mesas === 1 ? "mesa" : "mesas"} · ` : u.tipo === "mun" ? esc(UD[u.d].n) + " · " : `${u.ms.length} municipios · `;
     t.innerHTML = `<h3>${esc(u.n)}</h3><div class="meta">${lugar}${fmt.format(u.vot)} votantes · particip. ${u.hab ? pct((u.vot / u.hab) * 100) : "–"}${u.pr === "a" ? " · ubicación aproximada" : ""}</div>${dest}
-      <table>${ops.slice(0, 5).map((o) => `<tr><td><span class="punto" style="background:${colorDe(o, u)}"></span>${esc(o.n)}${o.sub && !CORP ? `<br><small style="margin-left:15px">${esc(o.sub)}</small>` : ""}</td><td><b>${pct((o.votos / val) * 100)}</b><small> ${fmt.format(o.votos)}</small></td></tr>`).join("")}
-      ${resto ? `<tr><td><span class="punto" style="background:${GRIS}"></span>Otros (${ops.length - 5})</td><td><b>${pct((resto / val) * 100)}</b><small> ${fmt.format(resto)}</small></td></tr>` : ""}
+      <table>${ops.slice(0, verT).map((o) => `<tr><td><span class="punto" style="background:${colorDe(o, u)}"></span>${esc(o.n)}${o.sub && !CORP ? `<br><small style="margin-left:15px">${esc(o.sub)}</small>` : ""}</td><td><b>${pct((o.votos / val) * 100)}</b><small> ${fmt.format(o.votos)}</small></td></tr>`).join("")}
+      ${masT ? `<tr><td colspan="2"><small>+ ${fmt.format(masT)} ${CORP ? "listas" : u.c == null ? "partidos" : "candidatos"} más: haz clic para ver a todos con sus votos</small></td></tr>` : ""}
       <tr><td><span class="punto" style="background:${CBLANCO}"></span>Voto en blanco</td><td><b>${pct((u.bl / val) * 100)}</b><small> ${fmt.format(u.bl)}</small></td></tr></table>
       ${u.tipo === "dep" ? `<div class="meta" style="margin:6px 0 0">Clic para ver sus ${u.ms.length} municipios</div>` : u.tipo === "mun" && !enMun() && nivelVisto() === "mun" ? `<div class="meta" style="margin:6px 0 0">Clic para ver sus ${u.ps.length} puestos</div>` : ""}`;
   }

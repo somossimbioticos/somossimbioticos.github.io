@@ -29,7 +29,7 @@ main { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(330px, 1fr)
 #mapa-caja { position: relative; padding: 0; overflow: hidden; min-height: 640px; }
 #mapa { position: absolute; inset: 0; }
 #mapa-msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--tinta2); text-align: center; padding: 20px; }
-.leyenda { position: absolute; left: 12px; bottom: 24px; background: rgba(255,255,255,.96); border: 1px solid var(--borde); border-radius: 10px; padding: 10px 12px; font-size: 13px; max-width: 270px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.leyenda { position: absolute; left: 12px; bottom: 24px; background: rgba(255,255,255,.96); border: 1px solid var(--borde); border-radius: 10px; padding: 10px 12px; font-size: 13px; max-width: 270px; max-height: calc(100% - 110px); overflow-y: auto; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
 .leyenda b { display: block; margin-bottom: 6px; }
 .ley-fila { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
 .ley-fila i { width: 13px; height: 13px; border-radius: 3px; flex: none; }
@@ -159,3 +159,8 @@ h2 .donde { font-size: 13px; font-weight: 400; color: var(--tinta2); }
 #bc-sel { grid-column: 1 / -1; margin: 0; }
 .bc-sel span { flex: 1 1 auto; }
 .bc-sel button { border: 1px solid var(--tinta2); background: #fff; border-radius: 7px; padding: 3px 8px; font-size: 12px; cursor: pointer; color: var(--tinta); }
+.mas-barras { margin: 4px 0 6px; }
+.mas-barras > summary { cursor: pointer; color: var(--tinta2); font-size: 13px; padding: 6px 0; list-style: none; }
+.mas-barras > summary::before { content: "▸ "; }
+.mas-barras[open] > summary::before { content: "▾ "; }
+.ficha-mas-n { color: var(--tinta2); font-size: 12px; }
