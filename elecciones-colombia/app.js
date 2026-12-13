@@ -1151,7 +1151,17 @@ const AP = !PRES;
 const PAL_VACIAS = new Set(["y", "de", "del", "la", "el", "los", "las", "por", "en", "e", "partido", "politico", "movimiento"]);
 const tokensPartido = (q) => llano(q).replace(/&/g, " ").split(/[^a-z0-9ñ]+/).filter((x) => x && !PAL_VACIAS.has(x));
 const AP_DEF = PART.some((x) => /dignidad\s*(&|y)\s*compromiso/i.test(x[0])) ? "Dignidad & Compromiso" : "";
-const ap = { q: new URLSearchParams(location.hash.slice(1)).get("pa") ?? AP_DEF, fuera: new Set(), todosC: false, todosL: false };
+const ap = { q: new URLSearchParams(location.hash.slice(1)).get("pa") ?? AP_DEF, fuera: new Set(), todosC: false, todosL: false,
+  ordC: { k: "votos", dir: -1 }, ordL: { k: "pct", dir: -1 } };
+const AP_SUBE = new Set(["n", "lugar", "pos", "enLista"]);       // textos y puestos: primero de menor a mayor (A→Z, 1.º primero)
+function ordenarAP(arr, o) {
+  const v = (r) => r[o.k];
+  return [...arr].sort((a, b) => {
+    const x = v(a), y = v(b);
+    const c = typeof x === "string" ? x.localeCompare(y, "es") : x == null ? (y == null ? 0 : 1) : y == null ? -1 : (x - y);
+    return (typeof x === "string" || (x != null && y != null) ? c * o.dir : c) || b.votos - a.votos;
+  });
+}
 function variantesPartido() {                                   // [{pj, votos}] de más a menos votos en todo el país
   const ts = tokensPartido(ap.q);
   if (!ts.length) return [];
@@ -1184,7 +1194,8 @@ function candidatosPartido(pjs) {                               // asamblea y co
     const c = C_DE_AREA.get(a), pj = CONT[c].o[opc][1];
     if (!pjs.has(pj)) continue;
     const k = a * 1000 + opc; if (!grupos.has(k)) grupos.set(k, []);
-    grupos.get(k).push({ n, a, ci, pj, votos, lugar: CARGO === "asamblea" ? UD[a].n : lugarDe(UM[a]) });
+    const u = CARGO === "asamblea" ? UD[a] : UM[a];
+    grupos.get(k).push({ n, a, ci, pj, votos, pct: u.val ? (votos / u.val) * 100 : null, lugar: CARGO === "asamblea" ? UD[a].n : lugarDe(UM[a]) });
   }
   const out = [];
   for (const g of grupos.values()) { g.sort((x, y) => y.votos - x.votos); g.forEach((r, k) => out.push({ ...r, enLista: k + 1, deLista: g.length })); }
@@ -1198,47 +1209,48 @@ function pintarPartido() {
   const nombreP = ap.q.trim() || "un partido";
   const variantes = vars.length > 1 ? `<details class="ap-var"><summary>Incluye ${vars.length - ap.fuera.size} de ${vars.length} nombres con «${esc(nombreP)}» (solo o en coalición) · cambiar</summary>
       ${vars.map((v) => `<label><input type="checkbox" data-pj="${v.pj}" ${ap.fuera.has(v.pj) ? "" : "checked"}> ${esc(PART[v.pj][1])}${v.votos ? ` <small>${fmt.format(v.votos)} votos en el país</small>` : ""}</label>`).join("")}</details>` : "";
-  // Cuadro 1: sus primeros (candidatos más votados)
-  let c1;
+  // Cuadro 1: sus primeros (candidatos) y cuadro 2: el partido en cada lugar. Las columnas se ordenan tocando su título, como la tabla de arriba.
   const cuantos = 15;
+  const th = (o, k, t, izq) => `<th data-o="${k}" class="${izq ? "izq" : ""}" title="Ordenar por ${esc(t.toLowerCase())}" aria-sort="${o.k === k ? (o.dir > 0 ? "ascending" : "descending") : "none"}">${esc(t)}${o.k === k ? (o.dir > 0 ? " ▲" : " ▼") : ""}</th>`;
+  const mas = (id, todos, n, que) => n > cuantos ? `<button type="button" class="boton-sec" id="${id}" style="margin-top:8px">${todos ? "Ver solo los primeros " + cuantos : `Ver los ${fmt.format(n)} ${que}`}</button>` : "";
+  const nomL = (r) => `${esc(r.lugar)}${vars.length > 1 ? " · " + esc(PART[r.pj][1]) : ""}`;
+  let c1;
   if (CORP) {
-    const cs = candidatosPartido(pjs);
-    if (cs == null) { cargarIndice(); c1 = `<p class="nota">Cargando los candidatos…</p>`; }
-    else if (!cs.length) c1 = `<p class="nota">No hay candidatos con voto preferente de este partido aquí (puede haber listas cerradas, sin voto por candidato).</p>`;
+    const cs0 = candidatosPartido(pjs);
+    if (cs0 == null) { cargarIndice(); c1 = `<p class="nota">Cargando los candidatos…</p>`; }
+    else if (!cs0.length) c1 = `<p class="nota">No hay candidatos con voto preferente de este partido aquí (puede haber listas cerradas, sin voto por candidato).</p>`;
     else {
-      const ver = ap.todosC ? cs : cs.slice(0, cuantos);
-      c1 = `<div class="tabla-caja"><table class="datos" id="ap-c"><thead><tr><th class="izq">#</th><th class="izq">Candidato</th><th>Votos</th><th>En su lista</th></tr></thead><tbody>
-        ${ver.map((r, k) => `<tr data-k="${k}"><td class="izq">${k + 1}</td><td class="izq">${esc(r.n)}<small>${esc(r.lugar)}${vars.length > 1 ? " · " + esc(PART[r.pj][1]) : ""}</small></td><td>${fmt.format(r.votos)}</td><td>${r.enLista === 1 ? "🥇 1.º" : r.enLista + ".º"}<small>de ${r.deLista}</small></td></tr>`).join("")}</tbody></table></div>
-        ${cs.length > cuantos ? `<button type="button" class="boton-sec" id="ap-mas-c" style="margin-top:8px">${ap.todosC ? "Ver solo los primeros " + cuantos : `Ver los ${fmt.format(cs.length)} candidatos`}</button>` : ""}`;
+      const cs = ordenarAP(cs0, ap.ordC), ver = ap.todosC ? cs : cs.slice(0, cuantos), o = ap.ordC;
+      c1 = `<div class="tabla-caja"><table class="datos" id="ap-c"><thead><tr><th class="izq">#</th>${th(o, "n", "Candidato", 1)}${th(o, "lugar", "Dónde", 1)}${th(o, "votos", "Votos")}${th(o, "pct", "%")}${th(o, "enLista", "En su lista")}</tr></thead><tbody>
+        ${ver.map((r, k) => `<tr data-k="${k}"><td class="izq">${k + 1}</td><td class="izq">${esc(r.n)}</td><td class="izq"><small>${nomL(r)}</small></td><td>${fmt.format(r.votos)}</td><td>${pct(r.pct, 2)}</td><td>${r.enLista === 1 ? "🥇 1.º" : r.enLista + ".º"}<small>de ${r.deLista}</small></td></tr>`).join("")}</tbody></table></div>
+        ${mas("ap-mas-c", ap.todosC, cs.length, "candidatos")}`;
       caja._cs = ver;
     }
   } else {
-    const cs = filas.filter((f) => f.n).sort((a, b) => b.votos - a.votos);
-    const ver = ap.todosC ? cs : cs.slice(0, cuantos);
-    c1 = !cs.length ? `<p class="nota">Este partido no tuvo candidatos aquí.</p>` : `<div class="tabla-caja"><table class="datos" id="ap-c"><thead><tr><th class="izq">#</th><th class="izq">Candidato</th><th>Votos</th><th>%</th><th>Quedó</th></tr></thead><tbody>
-      ${ver.map((r, k) => `<tr data-k="${k}"><td class="izq">${k + 1}</td><td class="izq">${esc(r.n)}<small>${esc(r.lugar)}${vars.length > 1 ? " · " + esc(PART[r.pj][1]) : ""}</small></td><td>${fmt.format(r.votos)}</td><td>${pct(r.pct)}</td><td>${r.pos === 1 ? "🏆 Ganó" : r.pos + ".º"}<small>de ${r.de}</small></td></tr>`).join("")}</tbody></table></div>
-      ${cs.length > cuantos ? `<button type="button" class="boton-sec" id="ap-mas-c" style="margin-top:8px">${ap.todosC ? "Ver solo los primeros " + cuantos : `Ver los ${fmt.format(cs.length)} candidatos`}</button>` : ""}`;
+    const cs = ordenarAP(filas.filter((f) => f.n), ap.ordC), ver = ap.todosC ? cs : cs.slice(0, cuantos), o = ap.ordC;
+    c1 = !cs.length ? `<p class="nota">Este partido no tuvo candidatos aquí.</p>` : `<div class="tabla-caja"><table class="datos" id="ap-c"><thead><tr><th class="izq">#</th>${th(o, "n", "Candidato", 1)}${th(o, "lugar", "Dónde", 1)}${th(o, "votos", "Votos")}${th(o, "pct", "%")}${th(o, "pos", "Quedó")}</tr></thead><tbody>
+      ${ver.map((r, k) => `<tr data-k="${k}"><td class="izq">${k + 1}</td><td class="izq">${esc(r.n)}</td><td class="izq"><small>${nomL(r)}</small></td><td>${fmt.format(r.votos)}</td><td>${pct(r.pct)}</td><td>${r.pos === 1 ? "🏆 Ganó" : r.pos + ".º"}<small>de ${r.de}</small></td></tr>`).join("")}</tbody></table></div>
+      ${mas("ap-mas-c", ap.todosC, cs.length, "candidatos")}`;
     caja._cs = ver;
   }
-  // Cuadro 2: el partido en cada lugar
-  const lug = [...filas].sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1)), verL = ap.todosL ? lug : lug.slice(0, cuantos);
+  const lug = ordenarAP(filas, ap.ordL), verL = ap.todosL ? lug : lug.slice(0, cuantos), oL = ap.ordL;
   const c2 = !filas.length ? `<p class="nota">No se presentó aquí.</p>` : `
     <div class="cifras"><div class="cifra"><small>Votos ${CORP ? "de sus listas" : "de sus candidatos"}</small><b>${fmt.format(total)}</b></div>
       <div class="cifra"><small>% de los válidos</small><b>${pct(A.val ? (total / A.val) * 100 : null)}</b></div>
       <div class="cifra"><small>${CORP ? "Lista más votada en" : "Ganó en"}</small><b>${ganadas} de ${filas.length}</b></div></div>
-    <div class="tabla-caja"><table class="datos" id="ap-l"><thead><tr><th class="izq">Dónde</th><th>Votos</th><th>%</th><th>Puesto</th></tr></thead><tbody>
-      ${verL.map((f, k) => `<tr data-k="${k}"><td class="izq">${esc(f.lugar)}${vars.length > 1 ? `<small>${esc(PART[f.pj][1])}</small>` : ""}</td><td>${fmt.format(f.votos)}</td><td>${pct(f.pct)}</td><td>${f.pos === 1 ? "🏆 1.º" : f.pos + ".º"}<small>de ${f.de}</small></td></tr>`).join("")}</tbody></table></div>
-    ${lug.length > cuantos ? `<button type="button" class="boton-sec" id="ap-mas-l" style="margin-top:8px">${ap.todosL ? "Ver solo los primeros " + cuantos : `Ver los ${fmt.format(lug.length)} lugares`}</button>` : ""}`;
+    <div class="tabla-caja"><table class="datos" id="ap-l"><thead><tr><th class="izq">#</th>${th(oL, "lugar", "Dónde", 1)}${th(oL, "votos", "Votos")}${th(oL, "pct", "%")}${th(oL, "pos", "Puesto")}</tr></thead><tbody>
+      ${verL.map((f, k) => `<tr data-k="${k}"><td class="izq">${k + 1}</td><td class="izq">${esc(f.lugar)}${vars.length > 1 ? `<small>${esc(PART[f.pj][1])}</small>` : ""}</td><td>${fmt.format(f.votos)}</td><td>${pct(f.pct)}</td><td>${f.pos === 1 ? "🏆 1.º" : f.pos + ".º"}<small>de ${f.de}</small></td></tr>`).join("")}</tbody></table></div>
+    ${mas("ap-mas-l", ap.todosL, lug.length, "lugares")}`;
   caja._ls = verL;
   const enfocado = document.activeElement?.id === "ap-q", posCursor = enfocado ? $("ap-q").selectionStart : 0;
   caja.innerHTML = `<div class="cab-tabla"><div><h2>🔎 Análisis de un partido · ${esc(nombreAlcance())}</h2>
-      <p class="nota" style="margin:0">Escribe el nombre del partido. Toca una fila para verla en el mapa.</p></div>
+      <p class="nota" style="margin:0">Escribe el nombre del partido. Ordena tocando el título de cada columna (votos, %, puesto…). Toca una fila para verla en el mapa.</p></div>
       <div class="derecha"><input type="search" id="ap-q" list="ap-lista" value="${esc(ap.q)}" placeholder="Ej.: Dignidad & Compromiso" aria-label="Partido" style="min-width:240px"></div></div>
     <datalist id="ap-lista">${[...new Set(PART.map((x) => x[1]))].sort((a, b) => a.localeCompare(b, "es")).slice(0, 2000).map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
     ${variantes}
     ${!tokensPartido(ap.q).length ? `<p class="nota">Escribe el nombre de un partido para verlo.</p>` : !vars.length ? `<p class="nota">No encontré un partido con «${esc(ap.q)}».</p>` : `
     <div class="ap-grid">
-      <div><h3 class="h3">🥇 Sus primeros: ${CORP ? "candidatos con más votos preferentes" : "sus candidatos, de más a menos votos"}</h3>${c1}</div>
+      <div><h3 class="h3">🥇 Sus primeros: ${CORP ? "sus candidatos por voto preferente" : "sus candidatos"}</h3>${c1}</div>
       <div><h3 class="h3">📊 ${esc(nombreP)} en cada ${D.ambito === "dep" ? "departamento" : "municipio"} donde se presentó</h3>${c2}</div>
     </div>`}`;
   const q = $("ap-q");
@@ -1246,6 +1258,11 @@ function pintarPartido() {
   q.oninput = () => { clearTimeout(t); t = setTimeout(() => { ap.q = q.value; ap.fuera.clear(); ap.todosC = ap.todosL = false; pintarPartido(); escribirHash(); }, 350); };
   if (enfocado) { q.focus(); q.setSelectionRange(posCursor, posCursor); }
   caja.querySelectorAll(".ap-var input").forEach((i) => (i.onchange = () => { const pj = +i.dataset.pj; i.checked ? ap.fuera.delete(pj) : ap.fuera.add(pj); pintarPartido(); caja.querySelector(".ap-var").open = true; }));
+  caja.querySelectorAll("th[data-o]").forEach((h) => (h.onclick = () => {
+    const o = h.closest("table").id === "ap-c" ? ap.ordC : ap.ordL, k = h.dataset.o;
+    if (o.k === k) o.dir = -o.dir; else { o.k = k; o.dir = AP_SUBE.has(k) ? 1 : -1; }
+    pintarPartido();
+  }));
   const mc = $("ap-mas-c"); if (mc) mc.onclick = () => { ap.todosC = !ap.todosC; pintarPartido(); };
   const ml = $("ap-mas-l"); if (ml) ml.onclick = () => { ap.todosL = !ap.todosL; pintarPartido(); };
   caja.querySelectorAll("#ap-c tbody tr").forEach((tr) => (tr.onclick = () => {
