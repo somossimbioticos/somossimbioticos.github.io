@@ -164,3 +164,10 @@ h2 .donde { font-size: 13px; font-weight: 400; color: var(--tinta2); }
 .mas-barras > summary::before { content: "▸ "; }
 .mas-barras[open] > summary::before { content: "▾ "; }
 .ficha-mas-n { color: var(--tinta2); font-size: 12px; }
+.ap-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.ap-grid .tabla-caja { max-height: 460px; }
+.ap-var { margin: 0 0 12px; font-size: 13px; }
+.ap-var > summary { cursor: pointer; color: var(--acento); }
+.ap-var label { display: block; padding: 3px 0; }
+.ap-var small { color: var(--tinta2); }
+@media (max-width: 900px) { .ap-grid { grid-template-columns: minmax(0, 1fr); } .ap-grid .tabla-caja { max-height: none; } #ap-q { min-width: 0 !important; width: 100%; } #partido .derecha { width: 100%; } }

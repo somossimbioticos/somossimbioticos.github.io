@@ -655,7 +655,7 @@ const BC = true;
 let IDXCORP = null, _cargandoIdx = null;
 function cargarIndice() {
   if (!CORP || IDXCORP || _cargandoIdx) return;
-  _cargandoIdx = cargar(`../datos/cand/${CARGO}-indice.json`).then((x) => { IDXCORP = x; _idxC = null; if (document.activeElement === bcq) pintarBusquedaCand(); pintarCandElegido(); })
+  _cargandoIdx = cargar(`../datos/cand/${CARGO}-indice.json`).then((x) => { IDXCORP = x; _idxC = null; if (document.activeElement === bcq) pintarBusquedaCand(); pintarCandElegido(); if (AP) pintarPartido(); })
     .catch(() => { _cargandoIdx = null; });
 }
 if (BC) {
@@ -1135,6 +1135,7 @@ function escribirHash() {
   if (estado.dep != null) h.set("d", estado.dep);
   if (enMun()) h.set("m", estado.municipio);
   else if (estado.nivel !== "mun") h.set("n", estado.nivel);
+  if (AP && ap.q !== AP_DEF) h.set("pa", ap.q);
   const base = h.toString();
   if (estado.puesto != null) h.set("p", estado.puesto);
   if (estado.metrica.startsWith("op:")) h.set("o", estado.metrica.slice(3));
@@ -1143,6 +1144,133 @@ function escribirHash() {
   history.replaceState(null, "", s ? "#" + s : location.pathname + location.search);
   document.querySelectorAll(".cargos a").forEach((a) => { const t = +a.dataset.anio === ANIO ? s : base; a.hash = t ? "#" + t : ""; });
 }
+/* ───────── Análisis de un partido (abajo): sus primeros candidatos y sus resultados en cada lugar donde se presentó ─────────
+   El partido se elige escribiendo su nombre; entran todas las variantes que lo contienen (solo o en coalición) y se pueden quitar.
+   Sigue el alcance elegido (Colombia, un departamento o un municipio). Asamblea y concejo usan el índice nacional de candidatos. */
+const AP = !PRES;
+const PAL_VACIAS = new Set(["y", "de", "del", "la", "el", "los", "las", "por", "en", "e", "partido", "politico", "movimiento"]);
+const tokensPartido = (q) => llano(q).replace(/&/g, " ").split(/[^a-z0-9ñ]+/).filter((x) => x && !PAL_VACIAS.has(x));
+const AP_DEF = PART.some((x) => /dignidad\s*(&|y)\s*compromiso/i.test(x[0])) ? "Dignidad & Compromiso" : "";
+const ap = { q: new URLSearchParams(location.hash.slice(1)).get("pa") ?? AP_DEF, fuera: new Set(), todosC: false, todosL: false };
+function variantesPartido() {                                   // [{pj, votos}] de más a menos votos en todo el país
+  const ts = tokensPartido(ap.q);
+  if (!ts.length) return [];
+  const tot = new Map(NAC.c == null ? NAC.v.map((v, pj) => [pj, v]) : []);
+  return PART.map((x, pj) => ({ pj, t: llano(x[0] + " " + x[1]).replace(/&/g, " ") }))
+    .filter((x) => ts.every((t) => x.t.split(/[^a-z0-9ñ]+/).includes(t)))
+    .map((x) => ({ pj: x.pj, votos: tot.get(x.pj) || 0 })).sort((a, b) => b.votos - a.votos);
+}
+function filasPartido() {                                       // una fila por contienda (y lista) del partido dentro del alcance
+  const pjs = new Set(variantesPartido().map((x) => x.pj).filter((pj) => !ap.fuera.has(pj))), filas = [];
+  if (!pjs.size) return { pjs, filas };
+  for (const x of contiendasEn()) {
+    const u = D.ambito === "dep" ? UD[x.a] : UM[x.a];
+    if (!u?.activo || u.c !== x.c) continue;
+    const ops = opciones(u);
+    x.o.forEach(([nom, pj], j) => {
+      if (!pjs.has(pj)) return;
+      const lugar = D.ambito === "dep" ? u.n : lugarDe(u), pos = ops.findIndex((o) => o.j === j) + 1;
+      filas.push({ c: x.c, a: x.a, j, pj, n: nom, u, lugar, votos: u.v[j] || 0, pct: u.val ? ((u.v[j] || 0) / u.val) * 100 : null, pos, de: ops.length });
+    });
+  }
+  return { pjs, filas };
+}
+function candidatosPartido(pjs) {                               // asamblea y concejo: candidatos de las listas del partido, con su n.º dentro de la lista
+  if (!IDXCORP) return null;
+  const enAlcance = (a) => (CARGO === "asamblea" ? !enDep() || a === estado.dep : enMun() ? a === estado.municipio : !enDep() || UM[a].d === estado.dep);
+  const grupos = new Map();
+  for (const [n, a, ci, opc, votos] of IDXCORP.f) {
+    if (!enAlcance(a)) continue;
+    const c = C_DE_AREA.get(a), pj = CONT[c].o[opc][1];
+    if (!pjs.has(pj)) continue;
+    const k = a * 1000 + opc; if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push({ n, a, ci, pj, votos, lugar: CARGO === "asamblea" ? UD[a].n : lugarDe(UM[a]) });
+  }
+  const out = [];
+  for (const g of grupos.values()) { g.sort((x, y) => y.votos - x.votos); g.forEach((r, k) => out.push({ ...r, enLista: k + 1, deLista: g.length })); }
+  return out.sort((x, y) => y.votos - x.votos);
+}
+function pintarPartido() {
+  const caja = $("partido");
+  if (!caja) return;
+  const vars = variantesPartido(), { pjs, filas } = filasPartido(), A = alcance();
+  const total = filas.reduce((s, f) => s + f.votos, 0), ganadas = filas.filter((f) => f.pos === 1).length;
+  const nombreP = ap.q.trim() || "un partido";
+  const variantes = vars.length > 1 ? `<details class="ap-var"><summary>Incluye ${vars.length - ap.fuera.size} de ${vars.length} nombres con «${esc(nombreP)}» (solo o en coalición) · cambiar</summary>
+      ${vars.map((v) => `<label><input type="checkbox" data-pj="${v.pj}" ${ap.fuera.has(v.pj) ? "" : "checked"}> ${esc(PART[v.pj][1])}${v.votos ? ` <small>${fmt.format(v.votos)} votos en el país</small>` : ""}</label>`).join("")}</details>` : "";
+  // Cuadro 1: sus primeros (candidatos más votados)
+  let c1;
+  const cuantos = 15;
+  if (CORP) {
+    const cs = candidatosPartido(pjs);
+    if (cs == null) { cargarIndice(); c1 = `<p class="nota">Cargando los candidatos…</p>`; }
+    else if (!cs.length) c1 = `<p class="nota">No hay candidatos con voto preferente de este partido aquí (puede haber listas cerradas, sin voto por candidato).</p>`;
+    else {
+      const ver = ap.todosC ? cs : cs.slice(0, cuantos);
+      c1 = `<div class="tabla-caja"><table class="datos" id="ap-c"><thead><tr><th class="izq">#</th><th class="izq">Candidato</th><th>Votos</th><th>En su lista</th></tr></thead><tbody>
+        ${ver.map((r, k) => `<tr data-k="${k}"><td class="izq">${k + 1}</td><td class="izq">${esc(r.n)}<small>${esc(r.lugar)}${vars.length > 1 ? " · " + esc(PART[r.pj][1]) : ""}</small></td><td>${fmt.format(r.votos)}</td><td>${r.enLista === 1 ? "🥇 1.º" : r.enLista + ".º"}<small>de ${r.deLista}</small></td></tr>`).join("")}</tbody></table></div>
+        ${cs.length > cuantos ? `<button type="button" class="boton-sec" id="ap-mas-c" style="margin-top:8px">${ap.todosC ? "Ver solo los primeros " + cuantos : `Ver los ${fmt.format(cs.length)} candidatos`}</button>` : ""}`;
+      caja._cs = ver;
+    }
+  } else {
+    const cs = filas.filter((f) => f.n).sort((a, b) => b.votos - a.votos);
+    const ver = ap.todosC ? cs : cs.slice(0, cuantos);
+    c1 = !cs.length ? `<p class="nota">Este partido no tuvo candidatos aquí.</p>` : `<div class="tabla-caja"><table class="datos" id="ap-c"><thead><tr><th class="izq">#</th><th class="izq">Candidato</th><th>Votos</th><th>%</th><th>Quedó</th></tr></thead><tbody>
+      ${ver.map((r, k) => `<tr data-k="${k}"><td class="izq">${k + 1}</td><td class="izq">${esc(r.n)}<small>${esc(r.lugar)}${vars.length > 1 ? " · " + esc(PART[r.pj][1]) : ""}</small></td><td>${fmt.format(r.votos)}</td><td>${pct(r.pct)}</td><td>${r.pos === 1 ? "🏆 Ganó" : r.pos + ".º"}<small>de ${r.de}</small></td></tr>`).join("")}</tbody></table></div>
+      ${cs.length > cuantos ? `<button type="button" class="boton-sec" id="ap-mas-c" style="margin-top:8px">${ap.todosC ? "Ver solo los primeros " + cuantos : `Ver los ${fmt.format(cs.length)} candidatos`}</button>` : ""}`;
+    caja._cs = ver;
+  }
+  // Cuadro 2: el partido en cada lugar
+  const lug = [...filas].sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1)), verL = ap.todosL ? lug : lug.slice(0, cuantos);
+  const c2 = !filas.length ? `<p class="nota">No se presentó aquí.</p>` : `
+    <div class="cifras"><div class="cifra"><small>Votos ${CORP ? "de sus listas" : "de sus candidatos"}</small><b>${fmt.format(total)}</b></div>
+      <div class="cifra"><small>% de los válidos</small><b>${pct(A.val ? (total / A.val) * 100 : null)}</b></div>
+      <div class="cifra"><small>${CORP ? "Lista más votada en" : "Ganó en"}</small><b>${ganadas} de ${filas.length}</b></div></div>
+    <div class="tabla-caja"><table class="datos" id="ap-l"><thead><tr><th class="izq">Dónde</th><th>Votos</th><th>%</th><th>Puesto</th></tr></thead><tbody>
+      ${verL.map((f, k) => `<tr data-k="${k}"><td class="izq">${esc(f.lugar)}${vars.length > 1 ? `<small>${esc(PART[f.pj][1])}</small>` : ""}</td><td>${fmt.format(f.votos)}</td><td>${pct(f.pct)}</td><td>${f.pos === 1 ? "🏆 1.º" : f.pos + ".º"}<small>de ${f.de}</small></td></tr>`).join("")}</tbody></table></div>
+    ${lug.length > cuantos ? `<button type="button" class="boton-sec" id="ap-mas-l" style="margin-top:8px">${ap.todosL ? "Ver solo los primeros " + cuantos : `Ver los ${fmt.format(lug.length)} lugares`}</button>` : ""}`;
+  caja._ls = verL;
+  const enfocado = document.activeElement?.id === "ap-q", posCursor = enfocado ? $("ap-q").selectionStart : 0;
+  caja.innerHTML = `<div class="cab-tabla"><div><h2>🔎 Análisis de un partido · ${esc(nombreAlcance())}</h2>
+      <p class="nota" style="margin:0">Escribe el nombre del partido. Toca una fila para verla en el mapa.</p></div>
+      <div class="derecha"><input type="search" id="ap-q" list="ap-lista" value="${esc(ap.q)}" placeholder="Ej.: Dignidad & Compromiso" aria-label="Partido" style="min-width:240px"></div></div>
+    <datalist id="ap-lista">${[...new Set(PART.map((x) => x[1]))].sort((a, b) => a.localeCompare(b, "es")).slice(0, 2000).map((n) => `<option value="${esc(n)}">`).join("")}</datalist>
+    ${variantes}
+    ${!tokensPartido(ap.q).length ? `<p class="nota">Escribe el nombre de un partido para verlo.</p>` : !vars.length ? `<p class="nota">No encontré un partido con «${esc(ap.q)}».</p>` : `
+    <div class="ap-grid">
+      <div><h3 class="h3">🥇 Sus primeros: ${CORP ? "candidatos con más votos preferentes" : "sus candidatos, de más a menos votos"}</h3>${c1}</div>
+      <div><h3 class="h3">📊 ${esc(nombreP)} en cada ${D.ambito === "dep" ? "departamento" : "municipio"} donde se presentó</h3>${c2}</div>
+    </div>`}`;
+  const q = $("ap-q");
+  let t = null;
+  q.oninput = () => { clearTimeout(t); t = setTimeout(() => { ap.q = q.value; ap.fuera.clear(); ap.todosC = ap.todosL = false; pintarPartido(); escribirHash(); }, 350); };
+  if (enfocado) { q.focus(); q.setSelectionRange(posCursor, posCursor); }
+  caja.querySelectorAll(".ap-var input").forEach((i) => (i.onchange = () => { const pj = +i.dataset.pj; i.checked ? ap.fuera.delete(pj) : ap.fuera.add(pj); pintarPartido(); caja.querySelector(".ap-var").open = true; }));
+  const mc = $("ap-mas-c"); if (mc) mc.onclick = () => { ap.todosC = !ap.todosC; pintarPartido(); };
+  const ml = $("ap-mas-l"); if (ml) ml.onclick = () => { ap.todosL = !ap.todosL; pintarPartido(); };
+  caja.querySelectorAll("#ap-c tbody tr").forEach((tr) => (tr.onclick = () => {
+    const r = caja._cs[+tr.dataset.k];
+    if (CORP) verCandidato({ area: r.a, n: r.n, pj: r.pj, ci: null, k: r.ci }); else elegirCand(r);
+  }));
+  caja.querySelectorAll("#ap-l tbody tr").forEach((tr) => (tr.onclick = () => verLugarPartido(caja._ls[+tr.dataset.k])));
+}
+function verLugarPartido(f) {
+  estado._elegida = true;
+  if (D.ambito === "dep") entrarDep(f.a, false); else entrarMunicipio(f.a, false);
+  estado.puesto = null; estado.fichaU = null;
+  estado.metrica = CORP ? "par:" + f.pj : "op:" + f.j;
+  if (!metricas().some((x) => x[0] === estado.metrica)) estado.metrica = "ganador";
+  if (!enMun()) { ponerNivel("puesto", true); estado.tabla = "puesto"; }
+  ordenarPorOpcion(); todo(true);
+  $("mapa-caja").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+if (AP) {
+  const sec = document.createElement("section");
+  sec.className = "tarjeta ancho"; sec.id = "partido"; sec.setAttribute("aria-label", "Análisis de un partido");
+  document.querySelector("main").append(sec);
+  if (CORP) new IntersectionObserver((es, o) => { if (es.some((e) => e.isIntersecting)) { cargarIndice(); o.disconnect(); } }, { rootMargin: "400px" }).observe(sec);
+}
+
 function todo(mover) {
   colores();
   llenarMunicipios(); llenarMetricas(); llenarNivel();
@@ -1151,7 +1279,7 @@ function todo(mover) {
   $("f-unidad").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === estado.unidad)));
   $("f-ceros").checked = estado.ocultarCeros;
   estado._esc = escala(unidadesMapa());
-  pintarLeyenda(); pintarResumen(); pintarPuesto(); pintarCands(); pintarFicha(); tabla(); escribirHash(); avisoMapa(); pintarCandElegido();
+  pintarLeyenda(); pintarResumen(); pintarPuesto(); pintarCands(); pintarFicha(); tabla(); escribirHash(); avisoMapa(); pintarCandElegido(); if (AP) pintarPartido();
   if (capaP) { capaP.pedir(); capaMun.setStyle(estiloMun); capaDep.setStyle(estiloDep); }
   if (mover) encuadrar();
   PC?.actualizar();
