@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: blob: https://*.tile.openstreetmap.org https://earthengine.googleapis.com https://*.googleapis.com https://cdn.jsdelivr.net; connect-src 'self' https://ubaxnpleinqeenvkrutk.supabase.co wss://ubaxnpleinqeenvkrutk.supabase.co https://satelite-api-wut4a22mhq-uc.a.run.app https://nominatim.openstreetmap.org https://cdn.jsdelivr.net; frame-ancestors 'none'; base-uri 'self'; form-action 'self'">
+<title>Satélite · Somos Simbióticos</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="satelite.css">
+</head>
+<body>
+<header class="cab">
+  <a href="../" class="marca">Somos Simbióticos</a>
+  <h1>Cómo cambió un lugar <span>desde el espacio</span></h1>
+  <p>Compara el mismo sitio entre dos años y mide si el terreno se llena de agua en época de lluvias.</p>
+</header>
+<main>
+  <section id="cargando" class="tarjeta"><p>Cargando…</p></section>
+
+  <section id="login" class="tarjeta oculto">
+    <h2>Entrar</h2>
+    <p>Este servicio es privado. Entra con la cuenta autorizada.</p>
+    <button id="b-google" class="boton" type="button">Entrar con Google</button>
+    <p id="l-error" class="error" role="alert"></p>
+  </section>
+
+  <section id="app" class="oculto">
+    <div class="barra"><span>Imágenes: Sentinel-2 desde 2018 y Landsat antes (desde 1985).</span>
+      <button id="b-salir" class="boton secundario" type="button">Salir</button></div>
+
+    <form id="f-lugar" class="tarjeta fila" novalidate>
+      <label class="ancho">Lugar
+        <input id="q" type="text" placeholder="Ej.: La Mariscal, Quito  ·  o  -0.2,-78.49">
+      </label>
+      <label>Radio
+        <select id="radio"><option value="2">2 km</option><option value="3" selected>3 km</option><option value="5">5 km</option><option value="10">10 km</option></select>
+      </label>
+      <label>Capa
+        <select id="capa"><option value="color" selected>Color real</option><option value="ndvi">Vegetación (NDVI)</option></select>
+      </label>
+      <label>Año izquierda <select id="anioA"></select></label>
+      <label>Año derecha <select id="anioB"></select></label>
+      <button id="b-ver" class="boton" type="submit">Ver</button>
+    </form>
+    <p id="estado" class="estado" aria-live="polite"></p>
+
+    <div class="mapas">
+      <div><div class="rotulo" id="rotA">Izquierda</div><div id="mapaA" class="mapa"></div></div>
+      <div><div class="rotulo" id="rotB">Derecha</div><div id="mapaB" class="mapa"></div></div>
+    </div>
+
+    <form id="f-agua" class="tarjeta fila" novalidate>
+      <h2>¿Se inunda?</h2>
+      <label>Periodo 1: desde <input id="a-desde1" type="date"></label>
+      <label>hasta <input id="a-hasta1" type="date"></label>
+      <label>Periodo 2: desde <input id="a-desde2" type="date"></label>
+      <label>hasta <input id="a-hasta2" type="date"></label>
+      <button id="b-agua" class="boton" type="submit">Medir agua</button>
+      <p class="nota ancho">Usa radar Sentinel-1 (atraviesa las nubes). Compara dos periodos, por ejemplo uno seco y uno de lluvias. El agua del periodo 1 se pinta a la izquierda y la del 2 a la derecha. Es una estimación: el radar puede confundir superficies lisas (asfalto, arena fina) con agua.</p>
+      <div id="agua-res" class="ancho"></div>
+    </form>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script type="module" src="satelite.js"></script>
+</body>
+</html>
