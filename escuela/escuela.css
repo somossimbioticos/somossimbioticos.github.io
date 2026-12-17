@@ -1,0 +1,27 @@
+:root { --fondo:#f6f4ef; --tarjeta:#fff; --texto:#1d232a; --suave:#5b6670; --acento:#0b7a53; --borde:#e2ded4; --error:#b3261e; }
+* { box-sizing:border-box; }
+body { margin:0; font:17px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--fondo); color:var(--texto); }
+.cab, main, .pie { max-width:820px; margin:0 auto; padding:0 20px; }
+.cab { padding-top:28px; }
+.marca { color:var(--suave); text-decoration:none; font-size:14px; }
+h1 { font-size:30px; line-height:1.2; margin:8px 0 10px; } h1 span { display:block; color:var(--acento); font-size:20px; }
+.lead { font-size:18px; margin:0 0 12px; }
+.como { list-style:none; padding:0; margin:0 0 8px; } .como li { margin:4px 0; }
+.nota { color:var(--suave); font-size:15px; margin:6px 0; }
+.tarjeta { background:var(--tarjeta); border:1px solid var(--borde); border-radius:16px; padding:20px; margin:18px 0; }
+h2 { margin:0 0 12px; font-size:22px; }
+.rejilla { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+label { display:flex; flex-direction:column; gap:4px; font-size:15px; color:var(--suave); }
+.ancho { grid-column:1/-1; }
+input, select, textarea { font:inherit; color:var(--texto); padding:10px; border:1px solid #cfc9bc; border-radius:10px; background:#fff; }
+.casilla { flex-direction:row; align-items:flex-start; gap:10px; margin:14px 0; color:var(--texto); }
+.casilla input { margin-top:5px; width:20px; height:20px; flex:none; }
+.boton { background:var(--acento); color:#fff; border:0; border-radius:12px; padding:12px 22px; font:inherit; font-weight:600; cursor:pointer; }
+.boton.secundario { background:#fff; color:var(--texto); border:1px solid #cfc9bc; }
+.boton:disabled { opacity:.5; }
+.msg { min-height:1.5em; margin:10px 0 0; } .msg.error { color:var(--error); } .msg.ok { color:var(--acento); font-weight:600; }
+.cursos { columns:2; padding-left:20px; margin:0; } .cursos li { break-inside:avoid; margin:3px 0; }
+.legal p { margin:8px 0; font-size:15px; }
+table { width:100%; border-collapse:collapse; font-size:14px; } th, td { text-align:left; vertical-align:top; padding:8px; border-bottom:1px solid var(--borde); }
+.pie { padding-bottom:30px; font-size:13px; } .pie a { color:var(--suave); }
+@media (max-width:640px) { .rejilla { grid-template-columns:1fr; } .cursos { columns:1; } h1 { font-size:26px; } }

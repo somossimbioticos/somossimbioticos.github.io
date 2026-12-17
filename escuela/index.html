@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://ubaxnpleinqeenvkrutk.supabase.co https://cdn.jsdelivr.net; base-uri 'self'; form-action 'self'">
+<title>Escuela de voluntarios · Dignidad y Compromiso</title>
+<meta name="description" content="Cada voluntario enseña lo que sabe. Inscríbete para dar un curso o taller.">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="escuela.css">
+</head>
+<body>
+<header class="cab">
+  <a href="../" class="marca">Somos Simbióticos</a>
+  <h1>Escuela de voluntarios <span>Dignidad y Compromiso</span></h1>
+  <p class="lead">Cada voluntario enseña lo que sabe. Si eres afiliado o simpatizante y sabes algo útil (un oficio, una materia, un trámite), cuéntanos y armamos juntos cursos y talleres gratuitos para la comunidad, presenciales o virtuales.</p>
+  <ul class="como">
+    <li><b>1.</b> Llenas el formulario con lo que podrías enseñar.</li>
+    <li><b>2.</b> Te contactamos para acordar tema, fecha y lugar.</li>
+    <li><b>3.</b> Damos el curso y lo compartimos con el barrio.</li>
+  </ul>
+  <p class="nota">Empezamos con un curso piloto para aprender a revisar contratos públicos en el SECOP.</p>
+</header>
+
+<main>
+  <form id="f" class="tarjeta" novalidate>
+    <h2>Quiero enseñar</h2>
+    <div class="rejilla">
+      <label>Nombre *<input name="nombre" required maxlength="120" autocomplete="name"></label>
+      <label>Ciudad o barrio<input name="ciudad_barrio" maxlength="160" placeholder="Ej.: Bucaramanga, Cabecera"></label>
+      <label>Profesión u oficio<input name="oficio" maxlength="160" placeholder="Ej.: electricista, docente, contadora"></label>
+      <label>Modalidad
+        <select name="modalidad"><option value="ambas">Presencial o virtual</option><option value="presencial">Presencial</option><option value="virtual">Virtual</option></select>
+      </label>
+      <label class="ancho">¿Qué tema podrías enseñar? *<textarea name="tema" required maxlength="600" rows="3" placeholder="Ej.: electricidad básica en casa: cómo cambiar un toma sin riesgo"></textarea></label>
+      <label class="ancho">Disponibilidad<input name="disponibilidad" maxlength="300" placeholder="Ej.: sábados en la mañana"></label>
+      <label class="ancho">Contacto (correo o teléfono) *<input name="contacto" required maxlength="160" autocomplete="email"></label>
+    </div>
+    <label class="casilla"><input type="checkbox" name="autoriza" required>
+      <span>Autorizo el tratamiento de mis datos personales según la <a href="#aviso">política y aviso de privacidad</a> (Ley 1581 de 2012), solo para contactarme sobre la escuela de voluntarios. *</span></label>
+    <button class="boton" type="submit">Enviar</button>
+    <p id="msg" class="msg" role="status" aria-live="polite"></p>
+  </form>
+
+  <section class="tarjeta">
+    <h2>Ideas de cursos</h2>
+    <p class="nota">Son ejemplos. Puedes proponer cualquier tema que sepas enseñar.</p>
+    <ul id="cursos" class="cursos"></ul>
+  </section>
+
+  <section id="aviso" class="tarjeta legal">
+    <h2>Aviso de privacidad y tratamiento de datos</h2>
+    <p><b>Responsable:</b> Somos Simbióticos, que administra este formulario para la escuela de voluntarios de afiliados y simpatizantes de Dignidad y Compromiso.</p>
+    <p><b>Qué datos pedimos:</b> nombre, ciudad o barrio, profesión u oficio, tema que puedes enseñar, modalidad, disponibilidad y un dato de contacto.</p>
+    <p><b>Para qué los usamos:</b> solo para contactarte y organizar cursos de la escuela de voluntarios. No los vendemos ni los compartimos con terceros, no los publicamos y <b>no te agregamos a grupos de WhatsApp, listas de difusión ni boletines sin pedirte permiso aparte</b>.</p>
+    <p><b>Quién los ve:</b> solo el coordinador de la escuela. Se guardan en una base de datos con acceso restringido.</p>
+    <p><b>Tus derechos (Ley 1581 de 2012):</b> conocer, actualizar, corregir y pedir que borremos tus datos, revocar esta autorización y presentar quejas ante la Superintendencia de Industria y Comercio. Dar los datos es voluntario.</p>
+  </section>
+
+  <form id="fb" class="tarjeta" novalidate>
+    <h2>Pedir que borren mis datos</h2>
+    <p class="nota">Escribe el mismo contacto que usaste. Borramos tus datos y te confirmamos.</p>
+    <div class="rejilla">
+      <label>Nombre *<input name="nombre" required maxlength="120"></label>
+      <label>Contacto que usaste *<input name="contacto" required maxlength="160"></label>
+    </div>
+    <button class="boton secundario" type="submit">Pedir borrado</button>
+    <p id="msgb" class="msg" role="status" aria-live="polite"></p>
+  </form>
+</main>
+<footer class="pie"><a href="respuestas.html">Coordinación</a></footer>
+<script type="module" src="escuela.js"></script>
+</body>
+</html>

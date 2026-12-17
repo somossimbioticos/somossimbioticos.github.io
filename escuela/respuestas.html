@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://ubaxnpleinqeenvkrutk.supabase.co https://cdn.jsdelivr.net; base-uri 'self'; form-action 'self'">
+<title>Coordinación · Escuela de voluntarios</title>
+<link rel="stylesheet" href="escuela.css">
+</head>
+<body>
+<header class="cab"><a href="./" class="marca">← Escuela de voluntarios</a><h1>Respuestas recibidas</h1></header>
+<main>
+  <section class="tarjeta">
+    <p id="estado" class="nota">Cargando…</p>
+    <button id="entrar" class="boton" type="button" hidden>Entrar con Google</button>
+    <button id="salir" class="boton secundario" type="button" hidden>Salir</button>
+  </section>
+  <section class="tarjeta" id="caja" hidden><table id="tabla"></table></section>
+</main>
+<script type="module" src="respuestas.js"></script>
+</body>
+</html>
