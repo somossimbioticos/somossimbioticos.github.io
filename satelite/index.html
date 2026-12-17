@@ -13,7 +13,7 @@
 <header class="cab">
   <a href="../" class="marca">Somos Simbióticos</a>
   <h1>Cómo cambió un lugar <span>desde el espacio</span></h1>
-  <p>Compara el mismo sitio entre dos años y mide si el terreno se llena de agua en época de lluvias.</p>
+  <p>Elige un lugar y dos años: te mostramos en colores qué cambió (bosque, construcción, agua) y cuántas hectáreas.</p>
 </header>
 <main>
   <section id="cargando" class="tarjeta"><p>Cargando…</p></section>
@@ -43,6 +43,18 @@
       <label>Año derecha <select id="anioB"></select></label>
       <button id="b-ver" class="boton" type="submit">Ver</button>
     </form>
+    <section id="cambios" class="tarjeta oculto">
+      <h2>¿Qué cambió entre <span id="c-anios"></span>?</h2>
+      <div id="c-resumen" class="resumen"></div>
+      <div class="leyenda">
+        <label><input type="checkbox" data-capa="bosque" checked> <i style="background:#ff2d2d"></i> Bosque perdido</label>
+        <label><input type="checkbox" data-capa="construido" checked> <i style="background:#d633ff"></i> Construcción nueva</label>
+        <label><input type="checkbox" data-capa="agua_ganada" checked> <i style="background:#1e90ff"></i> Agua nueva</label>
+        <label><input type="checkbox" data-capa="agua_perdida" checked> <i style="background:#ffa500"></i> Agua que desapareció</label>
+      </div>
+      <p class="nota">Los colores se pintan sobre el mapa de la derecha. Fuentes: Universidad de Maryland (bosque, 30 m), JRC de la Comisión Europea (agua, 30 m) y Dynamic World (10 m) o GHSL (100 m) para construcción.</p>
+      <p id="c-notas" class="nota"></p>
+    </section>
     <p id="estado" class="estado" aria-live="polite"></p>
 
     <div class="mapas">

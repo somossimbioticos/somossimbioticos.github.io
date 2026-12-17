@@ -24,3 +24,9 @@ input, select { padding:9px; border-radius:8px; border:1px solid #33495f; backgr
 h2 { margin:0 0 4px; flex:1 1 100%; }
 table { border-collapse:collapse; width:100%; font-size:14px; } th,td { text-align:left; padding:6px 8px; border-bottom:1px solid #223247; }
 @media (max-width:760px) { .mapas { grid-template-columns:1fr; } .mapa { height:46vh; } }
+.resumen { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin:10px 0; }
+.dato { background:#0c141d; border-radius:12px; padding:12px 14px; border-left:5px solid var(--c,#3ec28f); }
+.dato b { display:block; font-size:24px; } .dato span { color:var(--suave); font-size:14px; }
+.leyenda { display:flex; flex-wrap:wrap; gap:16px; margin:6px 0 8px; font-size:14px; }
+.leyenda label { display:flex; align-items:center; gap:6px; cursor:pointer; }
+.leyenda i { width:14px; height:14px; border-radius:3px; display:inline-block; }

@@ -9,6 +9,7 @@ const sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, { auth: { pers
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ANIO_ACTUAL = new Date().getFullYear();
 let correoSesion = "";
+let capasCambio = {};
 let lugar = null, mapaA = null, mapaB = null, capaA = null, capaB = null, aguaA = null, aguaB = null, sincronizando = false;
 
 function mostrar(id) { for (const s of ["cargando", "login", "app"]) $("#" + s).classList.toggle("oculto", s !== id); }
@@ -78,10 +79,45 @@ $("#f-lugar").addEventListener("submit", async (e) => {
     capaA = poner(mapaA, capaA, ra.tiles, ra.zoom_max); capaB = poner(mapaB, capaB, rb.tiles, rb.zoom_max);
     $("#rotA").textContent = `${a} · ${ra.fuente} · ${ra.imagenes} imágenes`;
     $("#rotB").textContent = `${b} · ${rb.fuente} · ${rb.imagenes} imágenes`;
-    $("#estado").textContent = `${lugar.nombre}` + (!ra.tiles || !rb.tiles ? " · algún año no tiene imágenes en esta zona" : "");
+    $("#estado").textContent = `${lugar.nombre}` + (!ra.tiles || !rb.tiles ? " · algún año no tiene imágenes en esta zona" : "") + " · analizando cambios…";
+    await analizarCambios(base, a, b);
+    $("#estado").textContent = lugar.nombre;
   } catch (err) { $("#estado").textContent = err.message; }
   finally { $("#b-ver").disabled = false; }
 });
+
+const num = (x) => Number(x).toLocaleString("es-CO", { maximumFractionDigits: 1 });
+function frase(c) {
+  const f = [];
+  f.push(c.bosque_perdido >= 1 ? `Se perdieron <b>${num(c.bosque_perdido)} ha</b> de bosque (${num(100 * c.bosque_perdido / Math.max(c.bosque_2000, 1))} % del bosque que había en 2000).` : "No se detecta pérdida de bosque.");
+  f.push(c.construido_nuevo >= 1 ? `Aparecieron <b>${num(c.construido_nuevo)} ha</b> de zona construida nueva.` : "Casi no hay construcción nueva.");
+  const d = c.agua_b - c.agua_a;
+  f.push(Math.abs(d) >= 1 ? `El agua ${d > 0 ? "aumentó" : "disminuyó"} <b>${num(Math.abs(d))} ha</b> (de ${num(c.agua_a)} a ${num(c.agua_b)} ha).` : "El agua se mantuvo casi igual.");
+  return f;
+}
+async function analizarCambios(base, a, b) {
+  for (const k in capasCambio) mapaB.removeLayer(capasCambio[k]);
+  capasCambio = {};
+  const c = await api("/v1/cambios", { lat: base.lat, lon: base.lon, radio_km: base.radio_km, desde: a, hasta: b });
+  $("#c-anios").textContent = `${c.desde} y ${c.hasta}`;
+  const tarjeta = (color, valor, texto) => `<div class="dato" style="--c:${color}"><b>${valor}</b><span>${texto}</span></div>`;
+  $("#c-resumen").innerHTML =
+    tarjeta("#ff2d2d", num(c.bosque_perdido) + " ha", "de bosque perdido") +
+    tarjeta("#d633ff", num(c.construido_nuevo) + " ha", "de construcción nueva") +
+    tarjeta("#1e90ff", num(c.agua_ganada) + " ha", "de agua nueva") +
+    tarjeta("#ffa500", num(c.agua_perdida) + " ha", "de agua que desapareció") +
+    `<p style="grid-column:1/-1;margin:4px 0">${frase(c).join(" ")} Zona analizada: ${num(c.total)} ha.</p>`;
+  $("#c-notas").textContent = (c.notas || []).join(" ");
+  for (const [k, url] of Object.entries(c.tiles || {})) {
+    capasCambio[k] = L.tileLayer(url, { maxZoom: 19, maxNativeZoom: 15, opacity: 0.85 });
+    if ($(`[data-capa="${k}"]`).checked) capasCambio[k].addTo(mapaB);
+  }
+  $("#cambios").classList.remove("oculto");
+}
+document.querySelectorAll("[data-capa]").forEach((el) => el.addEventListener("change", () => {
+  const capa = capasCambio[el.dataset.capa];
+  if (capa) el.checked ? capa.addTo(mapaB) : mapaB.removeLayer(capa);
+}));
 
 $("#f-agua").addEventListener("submit", async (e) => {
   e.preventDefault();
