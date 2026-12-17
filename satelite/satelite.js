@@ -8,6 +8,7 @@ const $ = (s) => document.querySelector(s);
 const sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY, { auth: { persistSession: true, autoRefreshToken: true } });
 const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ANIO_ACTUAL = new Date().getFullYear();
+let correoSesion = "";
 let lugar = null, mapaA = null, mapaB = null, capaA = null, capaB = null, aguaA = null, aguaB = null, sincronizando = false;
 
 function mostrar(id) { for (const s of ["cargando", "login", "app"]) $("#" + s).classList.toggle("oculto", s !== id); }
@@ -19,7 +20,7 @@ async function api(ruta, params) {
   let j = {};
   try { j = await r.json(); } catch { /* sin cuerpo */ }
   if (!r.ok) {
-    const m = { 401: "Tu sesión venció. Vuelve a entrar.", 403: "Esta cuenta no tiene acceso a este servicio.", 503: "Earth Engine aún no está habilitado para este proyecto." }[r.status];
+    const m = { 401: "Tu sesión venció. Vuelve a entrar.", 403: `La cuenta ${correoSesion || "con la que entraste"} no tiene acceso. Pulsa «Salir» y entra con la cuenta autorizada.`, 503: "Earth Engine aún no está habilitado para este proyecto." }[r.status];
     throw new Error(m || (typeof j.detail === "string" ? j.detail : `Error ${r.status}`));
   }
   return j;
@@ -104,7 +105,7 @@ $("#b-google").addEventListener("click", async () => {
 });
 $("#b-salir").addEventListener("click", async () => { await sb.auth.signOut({ scope: "local" }); mostrar("login"); });
 
-function entrar(sesion) { if (sesion) { mostrar("app"); iniciarMapas(); setTimeout(() => { mapaA.invalidateSize(); mapaB.invalidateSize(); }, 50); } else mostrar("login"); }
+function entrar(sesion) { correoSesion = sesion?.user?.email || ""; $("#cuenta").textContent = correoSesion ? "Sesión: " + correoSesion : ""; if (sesion) { mostrar("app"); iniciarMapas(); setTimeout(() => { mapaA.invalidateSize(); mapaB.invalidateSize(); }, 50); } else mostrar("login"); }
 sb.auth.onAuthStateChange((_ev, sesion) => entrar(sesion));
 llenarAnios();
 const { data } = await sb.auth.getSession();
