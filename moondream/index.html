@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://ubaxnpleinqeenvkrutk.supabase.co wss://ubaxnpleinqeenvkrutk.supabase.co https://moondream-api-wut4a22mhq-uc.a.run.app https://cdn.jsdelivr.net; frame-ancestors 'none'; base-uri 'self'; form-action 'self'">
+<meta name="description" content="Moondream 0.5B: describe imágenes y responde preguntas sobre ellas. Servicio privado de Somos Simbióticos.">
+<title>Moondream · Somos Simbióticos</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="moondream.css">
+</head>
+<body>
+<header class="cab">
+  <a href="../" class="marca">Somos Simbióticos</a>
+  <h1>Moondream <span>0.5B</span></h1>
+  <p>Describe una imagen o pregúntale algo. Corre en CPU, sin GPU.</p>
+</header>
+
+<main>
+  <section id="cargando" class="tarjeta"><p>Cargando…</p></section>
+
+  <section id="login" class="tarjeta oculto">
+    <h2>Entrar</h2>
+    <p>Este servicio es privado. Entra con la cuenta autorizada.</p>
+    <button id="b-google" class="boton" type="button">Entrar con Google</button>
+    <p id="l-error" class="error" role="alert"></p>
+  </section>
+
+  <section id="app" class="oculto">
+    <div class="barra">
+      <span id="u-estado"></span>
+      <button id="b-salir" class="boton secundario" type="button">Salir</button>
+    </div>
+
+    <form id="f-analisis" class="tarjeta" novalidate>
+      <label class="zona" id="zona">
+        <input id="archivo" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+        <span id="zona-texto">Toca para elegir una imagen (JPG, PNG o WEBP, máx. 5 MB)</span>
+        <img id="vista" alt="" class="oculto">
+      </label>
+
+      <fieldset class="modos">
+        <legend>¿Qué quieres?</legend>
+        <label><input type="radio" name="modo" value="corto" checked> Descripción corta</label>
+        <label><input type="radio" name="modo" value="largo"> Descripción detallada (tarda más)</label>
+        <label><input type="radio" name="modo" value="pregunta"> Hacer una pregunta</label>
+      </fieldset>
+
+      <label id="pregunta-caja" class="oculto">Tu pregunta
+        <input id="pregunta" type="text" maxlength="500" placeholder="¿Qué color es el objeto de la derecha?">
+      </label>
+
+      <button id="b-enviar" class="boton" type="submit" disabled>Analizar imagen</button>
+      <p id="estado" class="estado" aria-live="polite"></p>
+    </form>
+
+    <section id="resultado" class="tarjeta oculto" aria-live="polite">
+      <h2>Respuesta</h2>
+      <p id="respuesta"></p>
+      <button id="b-copiar" class="boton secundario" type="button">Copiar</button>
+    </section>
+  </section>
+</main>
+
+<script type="module" src="moondream.js"></script>
+</body>
+</html>
