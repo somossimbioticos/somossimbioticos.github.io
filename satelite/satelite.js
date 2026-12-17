@@ -58,9 +58,10 @@ async function resolverLugar(texto) {
   return { lat: +j[0].lat, lon: +j[0].lon, nombre: j[0].display_name.split(",").slice(0, 3).join(",") };
 }
 
-function poner(mapa, anterior, url) {
+function poner(mapa, anterior, url, zmax = 16) {
   if (anterior) mapa.removeLayer(anterior);
-  return url ? L.tileLayer(url, { maxZoom: 19, opacity: 1 }).addTo(mapa) : null;
+  // Más allá de la resolución real del satélite solo se amplía la última tesela (no hay más detalle).
+  return url ? L.tileLayer(url, { maxZoom: 19, maxNativeZoom: zmax, opacity: 1 }).addTo(mapa) : null;
 }
 
 $("#f-lugar").addEventListener("submit", async (e) => {
@@ -74,7 +75,7 @@ $("#f-lugar").addEventListener("submit", async (e) => {
     const [a, b] = [$("#anioA").value, $("#anioB").value];
     const [ra, rb] = await Promise.all([api("/v1/imagen", { ...base, anio: a }), api("/v1/imagen", { ...base, anio: b })]);
     mapaA.setView([lugar.lat, lugar.lon], 14);
-    capaA = poner(mapaA, capaA, ra.tiles); capaB = poner(mapaB, capaB, rb.tiles);
+    capaA = poner(mapaA, capaA, ra.tiles, ra.zoom_max); capaB = poner(mapaB, capaB, rb.tiles, rb.zoom_max);
     $("#rotA").textContent = `${a} · ${ra.fuente} · ${ra.imagenes} imágenes`;
     $("#rotB").textContent = `${b} · ${rb.fuente} · ${rb.imagenes} imágenes`;
     $("#estado").textContent = `${lugar.nombre}` + (!ra.tiles || !rb.tiles ? " · algún año no tiene imágenes en esta zona" : "");
@@ -89,7 +90,7 @@ $("#f-agua").addEventListener("submit", async (e) => {
   try {
     const p = (d, h) => ({ lat: lugar.lat, lon: lugar.lon, radio_km: $("#radio").value, desde: $(d).value, hasta: $(h).value });
     const [r1, r2] = await Promise.all([api("/v1/agua", p("#a-desde1", "#a-hasta1")), api("/v1/agua", p("#a-desde2", "#a-hasta2"))]);
-    aguaA = poner(mapaA, aguaA, r1.tiles); aguaB = poner(mapaB, aguaB, r2.tiles);
+    aguaA = poner(mapaA, aguaA, r1.tiles, 15); aguaB = poner(mapaB, aguaB, r2.tiles, 15);
     const fila = (n, r) => r.tiles ? `<tr><td>${n}</td><td>${r.imagenes}</td><td>${r.agua_ha} ha</td><td>${(100 * r.agua_ha / r.total_ha).toFixed(1)} %</td><td>${r.permanente_ha} ha</td></tr>` : `<tr><td>${n}</td><td colspan="4">Sin imágenes de radar en ese periodo</td></tr>`;
     let dif = "";
     if (r1.tiles && r2.tiles) { const d = r2.agua_ha - r1.agua_ha; dif = `<p>Diferencia entre periodos: <strong>${d >= 0 ? "+" : ""}${d.toFixed(1)} ha</strong> de agua (periodo 2 menos periodo 1). Agua permanente conocida de la zona: ${r2.permanente_ha} ha.</p>`; }
