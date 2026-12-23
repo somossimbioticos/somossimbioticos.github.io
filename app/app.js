@@ -380,7 +380,9 @@ $("form-codigo").addEventListener("submit", async (e) => {
   if (error || data?.error) { $("codigo-msg").textContent = "⚠️ " + (data?.error || "No se pudo verificar. Intenta de nuevo."); return; }
   await cargarEstado();
   $("dlg-codigo").close();
-  alert("🎉 ¡Listo! Tu día gratis de Simbi empezó. Tienes 24 horas de chat.");
+  alert(data?.pro_dias
+    ? `🎉 ¡Listo! Tienes Simbi Pro por ${Math.round(data.pro_dias / 30)} meses.`
+    : "🎉 ¡Listo! Tu día gratis de Simbi empezó. Tienes 24 horas de chat.");
 });
 
 /* ✨ Pasar a Pro: correo + WhatsApp */
